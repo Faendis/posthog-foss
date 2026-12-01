@@ -422,7 +422,7 @@ export interface AiSubscriptionGateInputs {
 }
 
 export interface AiSubscriptionGate {
-    /** Org cleared every gate (consent + cloud/debug + flag) needed to author an AI report. */
+    /** Org cleared consent and the flag needed to author an AI report. */
     aiAllowed: boolean
     /** Show the "What to send" (insight vs AI) toggle — new parent-anchored subs, feature on. */
     showResourceTypeToggle: boolean
@@ -447,8 +447,8 @@ export interface AiSubscriptionGate {
  * - editing → never block (the backend gates creation only; users must be able to edit/disable).
  */
 export function getAiSubscriptionGate(inputs: AiSubscriptionGateInputs): AiSubscriptionGate {
-    const { isAiPrompt, isParentless, isEditing, aiConsentApproved, isCloud, isDebug, aiFlagEnabled } = inputs
-    const aiAllowed = aiConsentApproved && (isCloud || isDebug) && aiFlagEnabled
+    const { isAiPrompt, isParentless, isEditing, aiConsentApproved, aiFlagEnabled } = inputs
+    const aiAllowed = aiConsentApproved && aiFlagEnabled
     const showResourceTypeToggle = !isParentless && !isEditing && aiFlagEnabled
     return {
         aiAllowed,

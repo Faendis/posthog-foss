@@ -180,8 +180,9 @@ Data Modeling materialized views are project-owned. Refreshes do not run as `cre
 Hides sensitive event, person, and group properties (e.g. `email`) from query results.
 Rules live in the `PropertyAccessControl` model (`products/access_control/backend/models/property_access_control.py`).
 
-Property access control is a paid feature, available on the Enterprise plan: it needs the `PROPERTY_ACCESS_CONTROL` entitlement, and without it resolution short-circuits to no restrictions.
+Property access control needs the `PROPERTY_ACCESS_CONTROL` entitlement. On PostHog Cloud that entitlement comes with the Enterprise plan. Without it, resolution short-circuits to no restrictions.
 Rules that target a role also need the `ROLE_BASED_ACCESS` entitlement. Without it the resolver loads no roles for the user, so role rules are skipped.
+A self-hosted organization with no license receives both entitlements from `_self_host_product_features()`. The resolver applies them. It does not skip property rules because an `ee` package is missing.
 
 ### Enforcement: masking, not errors
 
@@ -286,7 +287,7 @@ The cache key is derived from `get_cache_payload()`:
 
 Two things keep cache hit rates high:
 
-1. **Feature gate:** if the organization doesn't have `AvailableFeature.ACCESS_CONTROL`, no resource/object restrictions exist, so nothing is added and the cache isn't partitioned by user at all.
+1. **Feature gate:** if the organization doesn't have `AvailableFeature.ACCESS_CONTROL`, no resource/object restrictions exist, so nothing is added and the cache isn't partitioned by user at all. The gate is `Organization.is_feature_available` (`UserAccessControl.access_controls_supported`). It does not depend on an `ee` package being installed. A self-hosted organization with no license is granted `ACCESS_CONTROL`, `ROLE_BASED_ACCESS`, and `PROPERTY_ACCESS_CONTROL` by `_self_host_product_features()` in `posthog/models/organization.py`, so this gate is open and stored rules are enforced.
 2. **Scoped to queried tables:** `queried_access_controlled_resources()` (`posthog/hogql_queries/access_controlled_resources.py`) parses the query and returns only the access-controlled scopes it actually reads. Tables whose visibility depends on another scoped table add that dependency too. For example, `system.customer_tasks` adds `account` because its row predicate reads `system.accounts`. A plain **events or persons query shares one cache entry across all users**.
 
 Queries containing `matchesInsight` conservatively partition on all access-control scopes.
@@ -306,6 +307,8 @@ Their parent predicates enforce row permissions, including creator exemptions; s
 ## One preloaded `UserAccessControl` everywhere
 
 `UserAccessControl` (`products/access_control/backend/facade/user_access_control.py`) bulk-fetches every access control row relevant to the user on the team in a single query (`_cached_access_controls`, covering team defaults, the user's membership, and the user's roles), then resolves all checks in memory (`access_level_for_resource`, `check_access_level_for_object`, `blocked_resource_ids_by_scope`, ...).
+
+`_cached_access_controls` runs whenever the instance has a team. Resolvers ignore those rows when `access_controls_supported` is false, so an organization without `AvailableFeature.ACCESS_CONTROL` does not enforce stale rules. `SubjectAccessControl.team_access_controls` loads every rule on the team the same way. Neither path checks that an `ee` package is installed. `blocked_resource_ids_by_scope` and `allowlisted_resource_ids_by_scope` are empty when there is no team, the user is an organization admin, or the entitlement is missing.
 
 The same instance is reused across:
 

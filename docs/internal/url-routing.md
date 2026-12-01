@@ -8,7 +8,6 @@ View implementations live outside the URL configuration.
 - `posthog/api/oauth/toolbar_views.py` handles toolbar and forum authorization redirects.
 - `posthog/views.py` owns the server-error and debug metrics views alongside the existing operational views.
 - `posthog/api/playwright_setup.py` owns test setup and the test-only event deletion view.
-- `posthog/ee_urls.py` loads optional Enterprise routes and extends the API router before its URLs are evaluated.
 
 Keep routing declarative and preserve precedence when adding an entry.
 The EU personal-spend override comes before the API router.

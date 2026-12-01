@@ -25,6 +25,9 @@ logger = structlog.get_logger(__name__)
 # code change.
 INSIGHT_DASHBOARDS_OPT_IN_ENFORCED = get_from_env("INSIGHT_DASHBOARDS_OPT_IN_ENFORCED", False, type_cast=str_to_bool)
 
+# robots.txt. Default refuses every crawler. Set ROBOTS_TXT_DISALLOW_ALL=0 to serve the public allow-list.
+ROBOTS_TXT_DISALLOW_ALL = get_from_env("ROBOTS_TXT_DISALLOW_ALL", True, type_cast=str_to_bool)
+
 ####
 # django-axes
 
@@ -157,6 +160,8 @@ INSTALLED_APPS = [
     "django.contrib.postgres",
     "django.contrib.staticfiles",
     "posthog.apps.PostHogConfig",
+    # MIT migrations still name ee nodes. This app only supplies those nodes.
+    "ee.apps.EEConfig",
     "rest_framework",
     "loginas",
     "corsheaders",
@@ -270,14 +275,6 @@ if DEBUG:
     # rebase_migration command
     INSTALLED_APPS.append("django_linear_migrations")
 
-# Append Enterprise Edition as an app if available
-try:
-    from ee.apps import EnterpriseConfig  # noqa: F401
-except ImportError:
-    pass
-else:
-    INSTALLED_APPS.append("ee.apps.EnterpriseConfig")
-
 # Use django-extensions if it exists
 try:
     import django_extensions  # noqa: F401
@@ -326,7 +323,12 @@ AUTHENTICATION_BACKENDS: list[str] = [
     "posthog.api.sso.ChatGPTOpenIdConnect",
     "django.contrib.auth.backends.ModelBackend",
     "posthog.auth.WebauthnBackend",
+    "posthog.api.sso.MultitenantSAMLAuth",
+    "posthog.api.oidc.MultitenantOIDCAuth",
 ]
+
+if os.getenv("SOCIAL_AUTH_GOOGLE_OAUTH2_KEY") and os.getenv("SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET"):
+    AUTHENTICATION_BACKENDS.insert(1, "posthog.api.sso.CustomGoogleOAuth2")
 
 AUTH_USER_MODEL = "posthog.User"
 

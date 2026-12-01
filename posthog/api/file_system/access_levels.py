@@ -20,7 +20,6 @@ from posthog.api.file_system.deletion import (
 )
 from posthog.models import Team
 from posthog.scopes.catalog import APIScopeObject
-from posthog.settings import EE_AVAILABLE
 
 from products.access_control.backend.facade.user_access_control import (
     ACCESS_CONTROL_RESOURCES,
@@ -393,7 +392,7 @@ def denied_short_id_refs(user_access_control: UserAccessControl, project_id: int
     # entitlement stale rules in the DB must be ignored rather than enforced.
     if user_access_control.user.is_staff or user_access_control.is_organization_admin:
         return {}
-    if not EE_AVAILABLE or not user_access_control.access_controls_supported:
+    if not user_access_control.access_controls_supported:
         return {}
 
     resources = [

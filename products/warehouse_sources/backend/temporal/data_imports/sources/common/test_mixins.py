@@ -88,6 +88,11 @@ class TestIsHostSafe(SimpleTestCase):
         valid, _ = _is_host_safe(host, team_id=999)
         assert valid
 
+    @override_settings(CLOUD_DEPLOYMENT=None, DEBUG=False)
+    def test_self_host_allows_rfc1918_and_blocks_metadata(self):
+        assert _is_host_safe("10.0.0.1", team_id=999)[0]
+        assert not _is_host_safe("169.254.169.254", team_id=999)[0]
+
     @override_settings(CLOUD_DEPLOYMENT="US")
     def test_allows_internal_ip_for_whitelisted_team_us(self):
         valid, _ = _is_host_safe("10.0.0.1", team_id=2)
@@ -997,7 +1002,6 @@ class TestCheckResolvedAddresses(SimpleTestCase):
     @parameterized.expand(
         [
             ("team_allowlist", "US", "db.internal.example.com", 2),
-            ("not_cloud", None, "db.internal.example.com", 999),
         ]
     )
     def test_exemptions_skip_the_check_and_keep_the_set(
@@ -1012,6 +1016,17 @@ class TestCheckResolvedAddresses(SimpleTestCase):
         assert resolution.error is None
         assert resolution.connect_host == host
         assert resolution.addresses == ("10.0.0.5",)
+
+    @override_settings(CLOUD_DEPLOYMENT=None, DEBUG=False)
+    def test_self_host_allows_private_addresses_and_blocks_link_local(self):
+        with patch(f"{_MIXINS_MODULE}.logger"):
+            private = check_resolved_addresses("db.internal.example.com", ["10.0.0.5"], team_id=999)
+            metadata = check_resolved_addresses("metadata.example.com", ["169.254.169.254"], team_id=999)
+
+        assert private.error is None
+        assert private.connect_host == "10.0.0.5"
+        assert metadata.connect_host is None
+        assert metadata.error is not None
 
 
 class TestOOBDomainGuard(SimpleTestCase):

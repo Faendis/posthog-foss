@@ -236,8 +236,8 @@ def sso_login(request: HttpRequest, backend: str) -> HttpResponse:
 
     sso_providers = get_instance_available_sso_providers()
     # because SAML is configured at the domain-level, we have to assume it's enabled for someone in the instance
-    sso_providers["saml"] = settings.EE_AVAILABLE
-    sso_providers["oidc"] = settings.EE_AVAILABLE
+    sso_providers["saml"] = True
+    sso_providers["oidc"] = True
 
     is_reauth = is_sso_reauth_begin(request)
 

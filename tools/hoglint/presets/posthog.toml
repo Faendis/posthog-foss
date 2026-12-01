@@ -222,7 +222,7 @@ set   = { django = "framework" }
 # Core wires products in through registration.
 [[assign]]
 match = [
-  "posthog/api/__init__.py", "posthog/api/rest_router.py", "posthog/urls.py", "posthog/ee_urls.py",
+  "posthog/api/__init__.py", "posthog/api/rest_router.py", "posthog/urls.py",
   "posthog/product_urls.py", "posthog/products.py", "posthog/apps.py", "posthog/settings/**",
 ]
 set = { zone = "composition" }

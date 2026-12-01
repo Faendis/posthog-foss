@@ -14,8 +14,8 @@ describe('featureFlagLogic', () => {
         })
 
         it.each([
-            [null, false, false],
-            [{ cloud: false, is_debug: false }, false, false],
+            [null, false, true],
+            [{ cloud: false, is_debug: false }, false, true],
             [{ cloud: true, is_debug: false }, false, true],
             [{ cloud: false, is_debug: true }, false, true],
             [{ cloud: true, is_debug: true }, false, true],

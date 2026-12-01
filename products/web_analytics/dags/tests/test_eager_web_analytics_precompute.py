@@ -63,23 +63,16 @@ def _make_preagg_job(
     )
 
 
-@patch(f"{_EAGER_MODULE}.is_cloud", return_value=True)
 class TestResolveEagerAudience:
     @override_settings(WEB_ANALYTICS_LAZY_PRECOMPUTE_TEAM_IDS=[2, 7])
-    def test_returns_team_ids_from_setting_on_cloud(self, _is_cloud):
+    def test_returns_team_ids_from_setting(self):
         team_ids, reason, diag = _resolve_eager_audience()
         assert team_ids == [2, 7]
         assert reason == "ok"
         assert diag == {"teams_configured": 2, "active_teams_pct": 0, "active_teams": 0}
 
-    def test_returns_empty_on_self_hosted(self, _is_cloud):
-        _is_cloud.return_value = False
-        team_ids, reason, _diag = _resolve_eager_audience()
-        assert team_ids == []
-        assert reason == "not_cloud"
-
     @override_settings(WEB_ANALYTICS_LAZY_PRECOMPUTE_TEAM_IDS=[])
-    def test_returns_empty_when_no_teams_configured(self, _is_cloud):
+    def test_returns_empty_when_no_teams_configured(self):
         team_ids, reason, _diag = _resolve_eager_audience()
         assert team_ids == []
         assert reason == "no_teams_configured"
@@ -91,7 +84,7 @@ class TestResolveEagerAudience:
             ("preserves_order", [7, 2], [7, 2]),
         ]
     )
-    def test_audience_is_the_enrollment_list(self, _is_cloud, _name, enrolled, expected):
+    def test_audience_is_the_enrollment_list(self, _name, enrolled, expected):
         with override_settings(WEB_ANALYTICS_LAZY_PRECOMPUTE_TEAM_IDS=enrolled):
             team_ids, reason, diag = _resolve_eager_audience()
         assert team_ids == expected
@@ -106,7 +99,7 @@ class TestResolveEagerAudience:
             ("all", 100, [2, 7, 31, 42, 55], 4),
         ]
     )
-    def test_active_audience_pct_appends_after_static_lists(self, _is_cloud, _name, pct, expected, expected_active):
+    def test_active_audience_pct_appends_after_static_lists(self, _name, pct, expected, expected_active):
         with (
             override_settings(WEB_ANALYTICS_LAZY_PRECOMPUTE_TEAM_IDS=[2, 7]),
             patch(
@@ -174,7 +167,6 @@ class TestFetchActiveWaTeamIds(ClickhouseTestMixin, SimpleTestCase):
         assert _fetch_active_wa_team_ids(limit=1, lookback_hours=24) == [102]
 
 
-@patch("products.web_analytics.dags.eager_web_analytics_precompute.is_cloud", return_value=True)
 class TestWarmEagerBaselineOp(APIBaseTest):
     """Integration-shaped tests for the op. Query runners are patched so
     no ClickHouse traffic is needed — we assert orchestration semantics."""
@@ -186,7 +178,7 @@ class TestWarmEagerBaselineOp(APIBaseTest):
     @patch(f"{_EAGER_MODULE}.WARM_TEAM_CONCURRENCY", 1)
     @patch(f"{_EAGER_MODULE}.tag_queries")
     @patch(f"{_EAGER_MODULE}.get_query_runner")
-    def test_warms_least_recently_computed_teams_first(self, get_runner, _tag, _is_cloud):
+    def test_warms_least_recently_computed_teams_first(self, get_runner, _tag):
         # Concurrency pinned to 1 so the pool drains `eligible` in order, making
         # the staleness ordering observable through the runner call sequence.
         never, old, recent = self._enroll_teams(count=3)
@@ -212,7 +204,7 @@ class TestWarmEagerBaselineOp(APIBaseTest):
     @patch(f"{_EAGER_MODULE}.WARM_TEAM_CONCURRENCY", 1)
     @patch(f"{_EAGER_MODULE}.tag_queries")
     @patch(f"{_EAGER_MODULE}.get_query_runner")
-    def test_staleness_ordering_ignores_out_of_window_and_non_ready_jobs(self, get_runner, _tag, _is_cloud):
+    def test_staleness_ordering_ignores_out_of_window_and_non_ready_jobs(self, get_runner, _tag):
         # `PreaggregationJob` is shared across products and has no product column, so the
         # ordering scopes its freshness signal to READY jobs covering the baseline window.
         # A recent-but-out-of-window job, or a recent non-READY job, must NOT make a team
@@ -240,7 +232,7 @@ class TestWarmEagerBaselineOp(APIBaseTest):
 
     @patch(f"{_EAGER_MODULE}.tag_queries")
     @patch(f"{_EAGER_MODULE}.get_query_runner")
-    def test_team_logs_carry_processed_total_progress(self, get_runner, _tag, _is_cloud):
+    def test_team_logs_carry_processed_total_progress(self, get_runner, _tag):
         get_runner.return_value = Mock(
             run=Mock(return_value=Mock(preComputeStrategy=WebAnalyticsPreComputeStrategy.LAZY_PRECOMPUTE))
         )
@@ -253,7 +245,7 @@ class TestWarmEagerBaselineOp(APIBaseTest):
 
     @patch("products.web_analytics.dags.eager_web_analytics_precompute.tag_queries")
     @patch("products.web_analytics.dags.eager_web_analytics_precompute.get_query_runner")
-    def test_one_team_failure_does_not_poison_other_teams(self, get_runner, tag_queries_mock, _is_cloud):
+    def test_one_team_failure_does_not_poison_other_teams(self, get_runner, tag_queries_mock):
         t1, t2 = self._enroll_teams(count=2)
 
         ok_runner = Mock()
@@ -287,14 +279,14 @@ class TestWarmEagerBaselineOp(APIBaseTest):
 
     @override_settings(WEB_ANALYTICS_LAZY_PRECOMPUTE_TEAM_IDS=[])
     @patch("products.web_analytics.dags.eager_web_analytics_precompute.get_query_runner")
-    def test_returns_zeroed_metadata_when_no_teams_configured(self, get_runner, _is_cloud):
+    def test_returns_zeroed_metadata_when_no_teams_configured(self, get_runner):
         result = warm_eager_baseline_op(dagster.build_op_context())
         assert result == {"teams": 0, "warmed": 0, "failed": 0, "skipped": 0}
         get_runner.assert_not_called()
 
     @override_settings(WEB_ANALYTICS_LAZY_PRECOMPUTE_TEAM_IDS=[99999999])
     @patch("products.web_analytics.dags.eager_web_analytics_precompute.get_query_runner")
-    def test_skips_team_ids_that_do_not_exist_in_db(self, get_runner, _is_cloud):
+    def test_skips_team_ids_that_do_not_exist_in_db(self, get_runner):
         # A team ID in the setting might be removed from the DB before the
         # setting is updated; the run should not crash.
         result = warm_eager_baseline_op(dagster.build_op_context())
@@ -413,7 +405,6 @@ class TestWarmBaselineForTeam(APIBaseTest):
         assert pairs and all(p == ("tag", "get_runner") for p in pairs)
 
 
-@patch("products.web_analytics.dags.eager_web_analytics_precompute.is_cloud", return_value=True)
 class TestEagerBaselineLogging(APIBaseTest):
     """The op mirrors lifecycle events to structlog so the run is queryable in
     Loki / PostHog — `context.log` alone only reaches the Dagster UI."""
@@ -423,7 +414,7 @@ class TestEagerBaselineLogging(APIBaseTest):
 
     @patch("products.web_analytics.dags.eager_web_analytics_precompute.tag_queries")
     @patch("products.web_analytics.dags.eager_web_analytics_precompute.get_query_runner")
-    def test_emits_structured_lifecycle_events_on_success(self, get_runner, _tag, _is_cloud):
+    def test_emits_structured_lifecycle_events_on_success(self, get_runner, _tag):
         get_runner.return_value = Mock(
             run=Mock(return_value=Mock(preComputeStrategy=WebAnalyticsPreComputeStrategy.LAZY_PRECOMPUTE))
         )
@@ -465,7 +456,7 @@ class TestEagerBaselineLogging(APIBaseTest):
 
     @patch("products.web_analytics.dags.eager_web_analytics_precompute.tag_queries")
     @patch("products.web_analytics.dags.eager_web_analytics_precompute.get_query_runner")
-    def test_emits_query_failed_event_with_error_type(self, get_runner, _tag, _is_cloud):
+    def test_emits_query_failed_event_with_error_type(self, get_runner, _tag):
         get_runner.return_value = Mock(run=Mock(side_effect=RuntimeError("boom")))
 
         with _eager_audience([self.team.pk]), capture_logs() as cap_logs:
@@ -482,14 +473,13 @@ class TestEagerBaselineLogging(APIBaseTest):
         assert self._events(cap_logs, "eager_baseline_warming_tile_done") == []
 
 
-@patch(f"{_EAGER_MODULE}.is_cloud", return_value=True)
 class TestEagerLazyEligibilityGuards(APIBaseTest):
     """The warmer must never silently warm via the raw path: it skips
     lazy-ineligible teams and alarms when a warm run inserts no cache keys."""
 
     @patch(f"{_EAGER_MODULE}.tag_queries")
     @patch(f"{_EAGER_MODULE}.get_query_runner")
-    def test_skips_team_that_is_not_lazy_eligible(self, get_runner, _tag, _is_cloud):
+    def test_skips_team_that_is_not_lazy_eligible(self, get_runner, _tag):
         # The team is in the audience but the gate reports it ineligible — a
         # drift the guard must catch rather than warm raw.
         with (

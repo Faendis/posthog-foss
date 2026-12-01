@@ -753,6 +753,42 @@ procs:
             tech: Frontend
         # no capability - manual start
 
+    # Client of this instance. Stopped until you press s. Port 8099 stays off Django's 8000.
+    self-host-demo-api:
+        sandbox: true
+        shell: |-
+            bin/wait-for-docker && \
+            cd tools/self-host-demo/api && \
+            if [ ! -d .venv ]; then python -m venv .venv; fi && \
+            . .venv/bin/activate && \
+            pip install -q -r requirements.txt && \
+            POSTHOG_HOST="${POSTHOG_HOST:-http://localhost:8010}" \
+            DEMO_WEB_ORIGIN="${DEMO_WEB_ORIGIN:-http://localhost:3000}" \
+            uvicorn main:app --host 127.0.0.1 --port 8099 --reload
+        autostart: false
+        ready_pattern: 'Uvicorn running on'
+        groups:
+            layer: Tools
+            tech: Python
+        # no capability - manual start
+
+    self-host-demo-web:
+        sandbox: true
+        shell: |-
+            cd tools/self-host-demo/web && \
+            npm install && \
+            export NEXT_PUBLIC_POSTHOG_HOST="${NEXT_PUBLIC_POSTHOG_HOST:-${POSTHOG_HOST:-http://localhost:8010}}" && \
+            if [ -n "${NEXT_PUBLIC_POSTHOG_KEY:-${POSTHOG_PROJECT_TOKEN:-}}" ]; then export NEXT_PUBLIC_POSTHOG_KEY="${NEXT_PUBLIC_POSTHOG_KEY:-$POSTHOG_PROJECT_TOKEN}"; fi && \
+            export NEXT_PUBLIC_DEMO_API="${NEXT_PUBLIC_DEMO_API:-http://localhost:8099}" && \
+            export NEXT_PUBLIC_DEMO_DISTINCT_ID="${NEXT_PUBLIC_DEMO_DISTINCT_ID:-${DEMO_DISTINCT_ID:-demo-user}}" && \
+            npm run dev -- --port 3000
+        autostart: false
+        ready_pattern: 'Ready in'
+        groups:
+            layer: Tools
+            tech: Frontend
+        # no capability - manual start
+
     warehouse-sources-load:
         sandbox: true
         shell: |-

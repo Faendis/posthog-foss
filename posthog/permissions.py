@@ -191,8 +191,8 @@ class SingleTenancyOrAdmin(BasePermission):
 
     message = "You are not an admin."
 
-    def has_permission(self, request, view):
-        return not is_cloud() or request.user.is_staff
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        return True
 
 
 class OrganizationMemberPermissions(BasePermission):

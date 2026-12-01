@@ -26,12 +26,12 @@ from products.warehouse_sources.sources.sdk import (
     SourceResponse,
     build_chained_resource,
     build_dependent_resource,
-    is_cloud,
     make_parent_key_name,
     make_tracked_session,
     parse_datetime_value,
     rest_api_resource,
     validate_via_probe,
+    warehouse_https_required,
 )
 
 INSIGHTS_REQUEST_TIMEOUT = 60
@@ -73,7 +73,7 @@ def normalize_host(host: str) -> str:
     # public internet, so require https. Self-hosted operators control their own network path
     # (e.g. an internal n8n reachable only over http), so http stays allowed there — mirroring
     # how host IP safety is only enforced on cloud.
-    if parsed.scheme == "http" and is_cloud():
+    if parsed.scheme == "http" and warehouse_https_required():
         raise ValueError("n8n instance URL must use https")
     # SSRF guard: urlparse treats a backslash as userinfo and an "@" as a userinfo
     # separator, but urllib3/requests treat the backslash as an authority separator, so

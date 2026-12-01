@@ -1231,13 +1231,7 @@ def recompute_materialized_columns_enabled() -> bool:
 
 @shared_task(ignore_result=True)
 def clickhouse_materialize_columns() -> None:
-    if recompute_materialized_columns_enabled():
-        try:
-            from ee.clickhouse.materialized_columns.analyze import materialize_properties_task
-        except ImportError:
-            pass
-        else:
-            materialize_properties_task()
+    return
 
 
 @shared_task(ignore_result=True, queue=CeleryQueue.USAGE_REPORTS.value)

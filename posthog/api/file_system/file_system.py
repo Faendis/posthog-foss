@@ -80,7 +80,6 @@ from posthog.models.user import User
 from posthog.paging import Page, PageRequest
 from posthog.permissions import get_authenticator_scoped_team_ids
 from posthog.scopes.catalog import APIScopeObject
-from posthog.settings import EE_AVAILABLE
 from posthog.utils import str_to_bool
 
 from products.access_control.backend.facade import api as access_control_api
@@ -535,7 +534,7 @@ class FileSystemViewSet(TeamAndOrgViewSetMixin, viewsets.ModelViewSet):
             return None
         if self.request.user.is_staff or user_access_control.is_organization_admin:
             return None
-        if not EE_AVAILABLE or not user_access_control.access_controls_supported:
+        if not user_access_control.access_controls_supported:
             return None
 
         team_ids = Team.objects.filter(project_id=self.team.project_id).values_list("id", flat=True)

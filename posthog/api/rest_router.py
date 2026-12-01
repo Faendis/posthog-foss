@@ -1,3 +1,5 @@
+import logging
+
 from rest_framework import decorators, exceptions
 
 # Preload to work around circular imports in `ee.hogai.{core.agent_modes,chat_agent,tools}`.
@@ -16,15 +18,12 @@ from posthog.api.csp_reporting import CSPReportingViewSet
 from posthog.api.js_snippet import JsSnippetViewSet
 from posthog.api.product_enablement import ProductEnablementViewSet
 from posthog.api.query_performance_proxy import QueryPerformanceProxyViewSet
+from posthog.api.quota_limits import QuotaLimitsViewSet
 from posthog.api.routing import DefaultRouterPlusPlus, RouterRegistry
 from posthog.api.sdk_health import SdkHealthViewSet
 from posthog.api.wizard import http as wizard
 from posthog.products import load_product_modules
-from posthog.settings import EE_AVAILABLE
 from posthog.workload_identity.trust_policy import WorkloadTrustPolicyRequestViewSet, WorkloadTrustPolicyViewSet
-
-from ee.api.quota_limits import QuotaLimitsViewSet
-from ee.api.vercel import vercel_installation, vercel_product, vercel_proxy, vercel_resource
 
 from ..session_recordings.session_recording_api import SessionRecordingViewSet
 from ..session_recordings.session_recording_external_reference_api import SessionRecordingExternalReferenceViewSet
@@ -470,36 +469,8 @@ projects_router.register(
 
 projects_router.register(r"sessions", SessionViewSet, "project_sessions", ["team_id"])
 
-if EE_AVAILABLE:
-    from ee.clickhouse.views.person import EnterprisePersonViewSet, LegacyEnterprisePersonViewSet
-
-    projects_router.register(r"persons", EnterprisePersonViewSet, "project_persons", ["team_id"])
-    router.register(r"person", LegacyEnterprisePersonViewSet, "persons")
-    vercel_installations_router = router.register(
-        r"vercel/v1/installations",
-        vercel_installation.VercelInstallationViewSet,
-        "vercel_installations",
-    )
-    vercel_installations_router.register(
-        r"resources",
-        vercel_resource.VercelResourceViewSet,
-        "vercel_installation_resources",
-        ["installation_id"],
-    )
-    router.register(
-        r"vercel/v1/products",
-        vercel_product.VercelProductViewSet,
-        "vercel_products",
-    )
-    router.register(
-        r"vercel/proxy",
-        vercel_proxy.VercelProxyViewSet,
-        "vercel_proxy",
-    )
-
-else:
-    projects_router.register(r"persons", PersonViewSet, "project_persons", ["team_id"])
-    router.register(r"person", LegacyPersonViewSet, "persons")
+projects_router.register(r"persons", PersonViewSet, "project_persons", ["team_id"])
+router.register(r"person", LegacyPersonViewSet, "persons")
 
 # session_recordings sharing nest stays central — the session_recordings viewsets
 # still live under posthog/session_recordings/ rather than in a product folder.
@@ -621,7 +592,11 @@ projects_router.register(
 # Accepted cost: routes are imported dynamically here, so the core->product import edges
 # are not statically visible to import tooling (tach/grimp). Accepted on purpose — it
 # removes the hand-maintained product list that duplicated PRODUCTS_APPS.
-for _routes_module in load_product_modules("routes"):
+for _routes_module in load_product_modules("routes", tolerate_import_errors=True):
     _register_routes = getattr(_routes_module, "register_routes", None)
-    if callable(_register_routes):
+    if not callable(_register_routes):
+        continue
+    try:
         _register_routes(routers)
+    except Exception:
+        logging.getLogger(__name__).exception("product_routes_failed", extra={"module": _routes_module.__name__})

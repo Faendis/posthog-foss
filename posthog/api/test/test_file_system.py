@@ -4,7 +4,6 @@ from datetime import timedelta
 from typing import Any
 from uuid import uuid4
 
-import unittest
 from posthog.test.base import APIBaseTest
 from unittest.mock import patch
 
@@ -539,9 +538,7 @@ class TestFileSystemLogViewEndpoint(APIBaseTest):
         ]
     )
     def test_log_view_endpoint_creates_entry(self, _name: str, view_target, requires_ee: bool) -> None:
-        if requires_ee and not settings.EE_AVAILABLE:
-            raise unittest.SkipTest("Enterprise features unavailable")
-
+        del requires_ee
         FileSystemViewLog.objects.all().delete()
 
         file_type, ref = view_target(self)

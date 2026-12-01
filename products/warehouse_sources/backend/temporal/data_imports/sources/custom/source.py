@@ -20,7 +20,7 @@ from urllib3.exceptions import LocationParseError
 from urllib3.util import parse_url
 from urllib3.util.retry import Retry
 
-from posthog.cloud_utils import is_cloud
+from posthog.cloud_utils import warehouse_https_required
 
 from products.warehouse_sources.backend.facade.codebase_detection import NOT_DETECTABLE
 from products.warehouse_sources.backend.facade.source_config import (
@@ -735,7 +735,7 @@ def _check_url(url: str, team_id: int) -> tuple[bool, str | None]:
                 "Remove the quote marks from the URL and enter just the address (for example, https://api.example.com).",
             )
         return False, "Enter a full URL that includes the host, for example https://api.example.com."
-    if is_cloud() and urlparse(url).scheme != "https":
+    if warehouse_https_required() and urlparse(url).scheme != "https":
         return False, "Enter a URL that starts with https://. PostHog Cloud does not connect over plain http."
     return _is_host_safe(hostname, team_id)
 

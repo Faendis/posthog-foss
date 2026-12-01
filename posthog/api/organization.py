@@ -803,24 +803,20 @@ class OrganizationViewSet(TeamAndOrgViewSetMixin, viewsets.ModelViewSet):
     lookup_field = "id"
     ordering = "-created_by"
 
-    def dangerously_get_permissions(self):
+    def dangerously_get_permissions(self) -> list[permissions.BasePermission]:
         if self.action == "list":
             return [permission() for permission in [permissions.IsAuthenticated, APIScopePermission]]
 
         if self.action == "create":
             # Cannot use `OrganizationMemberPermissions` or `OrganizationAdminWritePermissions`
             # because they require an existing org, unneeded anyways because permissions are organization-based
-            create_permissions = [
+            return [
                 permission()
                 for permission in [permissions.IsAuthenticated, TimeSensitiveActionPermission, APIScopePermission]
             ]
-            if not is_cloud():
-                create_permissions.append(PremiumMultiorganizationPermission())
-
-            return create_permissions
 
         if self.action in ["update", "partial_update"]:
-            update_permissions = [
+            return [
                 permission()
                 for permission in [
                     permissions.IsAuthenticated,
@@ -829,11 +825,6 @@ class OrganizationViewSet(TeamAndOrgViewSetMixin, viewsets.ModelViewSet):
                     OrganizationAdminWritePermissions,
                 ]
             ]
-
-            if not is_cloud():
-                update_permissions.append(PremiumMultiorganizationPermission())
-
-            return update_permissions
 
         # Any org member may ask an admin to enable PostHog AI — enabling still requires admin.
         if self.action == "request_ai_access":
@@ -884,8 +875,9 @@ class OrganizationViewSet(TeamAndOrgViewSetMixin, viewsets.ModelViewSet):
         return get_object_or_404(queryset, **filter_kwargs)
 
     def perform_destroy(self, organization: Organization):
-        from ee.billing.billing_manager import BillingManager
         from ee.billing.billing_types import BillingProvider
+
+        from ee.billing.billing_manager import BillingManager
 
         # Check if bulk deletion operations are disabled via environment variable
         # Organizations contain teams, so we need to block organization deletion too

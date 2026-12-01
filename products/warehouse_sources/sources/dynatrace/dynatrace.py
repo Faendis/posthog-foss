@@ -21,10 +21,10 @@ from products.warehouse_sources.sources.sdk import (
     ResumableSourceManager,
     SourceResponse,
     _is_host_safe,
-    is_cloud,
     make_tracked_session,
     rest_api_resource,
     validate_via_probe,
+    warehouse_https_required,
 )
 
 # Cheap probe used to confirm the token is genuine at source-create. A 403 still proves the token
@@ -97,7 +97,7 @@ def _validated_hostname(base_url: str) -> Optional[str]:
     # leak it to any network observer. On PostHog Cloud the request egresses over the public
     # internet, so require https. Self-hosted operators control their own network path (e.g. a
     # Managed cluster reachable only over http), so http stays allowed there.
-    if parsed.scheme == "http" and is_cloud():
+    if parsed.scheme == "http" and warehouse_https_required():
         return None
     hostname = parsed.hostname
     if not hostname or not re.match(r"^[A-Za-z0-9.\-]+$", hostname):

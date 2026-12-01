@@ -18,10 +18,10 @@ from products.warehouse_sources.sources.sdk import (
     SinglePagePaginator,
     SourceResponse,
     _is_host_safe,
-    is_cloud,
     make_parent_key_name,
     make_tracked_session,
     rest_api_resources,
+    warehouse_https_required,
 )
 from products.warehouse_sources.sources.unleash.settings import UNLEASH_ENDPOINTS, UnleashEndpointConfig
 
@@ -103,7 +103,7 @@ def _validated_hostname(base_url: str) -> Optional[str]:
     # internet, so require https. Self-hosted operators control their own network path (e.g. an
     # internal Unleash reachable only over http), so http stays allowed there — mirroring how host
     # IP safety is only enforced on cloud.
-    if parsed.scheme == "http" and is_cloud():
+    if parsed.scheme == "http" and warehouse_https_required():
         return None
     hostname = parsed.hostname
     if not hostname or not re.match(r"^[A-Za-z0-9.\-]+$", hostname):

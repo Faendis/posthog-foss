@@ -1,13 +1,8 @@
 from posthog.api.routing import RouterRegistry
-from posthog.settings import EE_AVAILABLE
 
 
 def register_routes(routers: RouterRegistry) -> None:
-    # The subscriptions API is part of the enterprise edition, so a non-EE install serves none of these routes.
-    if not EE_AVAILABLE:
-        return
-
-    from products.subscriptions.backend.presentation.views import (  # noqa: PLC0415 — the views import ee/, which a non-EE install does not ship
+    from products.subscriptions.backend.presentation.views import (  # noqa: PLC0415
         SubscriptionDeliveryViewSet,
         SubscriptionViewSet,
     )

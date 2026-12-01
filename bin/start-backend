@@ -6,19 +6,28 @@ export PROMETHEUS_MULTIPROC_DIR=$(mktemp -d)
 trap 'rm -rf "$PROMETHEUS_MULTIPROC_DIR"' EXIT
 
 
-# Cross-platform Docker host access
-# On macOS/Windows: Docker runs in a VM, use 127.0.0.1 for the host bind
-# On Linux: Use bridge gateway IP for container access while maintaining security
+# Cross-platform Docker host access.
+# macOS/Windows Docker Desktop: the VM forwards host-gateway to the host's localhost.
+# Native Linux: containers share the host's docker0, so bind the bridge gateway and
+# leave the API off the LAN.
+# Docker Desktop on Linux also runs the engine in a VM. host-gateway reaches ports
+# bound on 0.0.0.0, and the docker0 address (172.17.0.1) is invisible to that VM,
+# which makes the proxy at :8010 return 502.
 if [[ -n "$HOST_BIND" ]]; then
     echo "Using pre-configured HOST_BIND: $HOST_BIND"
 elif [[ "$OSTYPE" == "darwin"* ]] || [[ "$OSTYPE" == "msys" ]]; then
     HOST_BIND="127.0.0.1"
     echo "🍎 macOS/Windows detected, using secure localhost binding"
 else
-    # Linux - containers cannot reach host's 127.0.0.1, use bridge gateway
-    DOCKER_GATEWAY_IP=$(docker network inspect bridge --format='{{range .IPAM.Config}}{{.Gateway}}{{end}}' 2>/dev/null || echo "172.17.0.1")
-    HOST_BIND="$DOCKER_GATEWAY_IP"
-    echo "🐧 Linux detected, binding to Docker bridge gateway: $HOST_BIND"
+    DOCKER_OS=$(docker info --format '{{.OperatingSystem}}' 2>/dev/null || true)
+    if [[ "$DOCKER_OS" == *"Docker Desktop"* ]]; then
+        HOST_BIND="0.0.0.0"
+        echo "🐧 Docker Desktop on Linux, binding 0.0.0.0 so the proxy VM can reach the API"
+    else
+        DOCKER_GATEWAY_IP=$(docker network inspect bridge --format='{{range .IPAM.Config}}{{.Gateway}}{{end}}' 2>/dev/null || echo "172.17.0.1")
+        HOST_BIND="$DOCKER_GATEWAY_IP"
+        echo "🐧 Linux detected, binding to Docker bridge gateway: $HOST_BIND"
+    fi
 fi
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

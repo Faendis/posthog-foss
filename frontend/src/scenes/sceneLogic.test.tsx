@@ -419,13 +419,8 @@ describe('sceneLogic', () => {
     })
 
     it.each([
-        ['sends a self-hosted install to the Move to PostHog Cloud page', false, false, urls.moveToPostHogCloud()],
-        [
-            'sends a self-hosted install away once preflight loads after the scene opened',
-            false,
-            true,
-            urls.moveToPostHogCloud(),
-        ],
+        ['keeps replay vision on a self-hosted install', false, false, urls.replayVision()],
+        ['keeps replay vision on a self-hosted install once preflight loads', false, true, urls.replayVision()],
         ['keeps a cloud install on the scene', true, false, urls.replayVision()],
         ['keeps a cloud install on the scene once preflight loads after it opened', true, true, urls.replayVision()],
     ])('cloud-only scene: %s', async (_, cloud, preflightLoadsAfterOpen, expectedPath) => {

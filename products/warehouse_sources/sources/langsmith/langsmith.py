@@ -24,9 +24,9 @@ from products.warehouse_sources.sources.sdk import (
     ResumableSourceManager,
     SourceResponse,
     _is_host_safe,
-    is_cloud,
     make_tracked_session,
     retry_with_deadline,
+    warehouse_https_required,
 )
 from products.warehouse_sources.sources.sdk.internals import Batcher
 
@@ -222,7 +222,7 @@ def _is_scheme_safe(base_url: str) -> tuple[bool, str | None]:
     Self-hosted PostHog may reach a private LangSmith instance over http on a trusted network, so —
     as with the SSRF host check — this is only enforced on cloud, where a plaintext origin would
     leak the key in transit."""
-    if urlparse(base_url).scheme == "https" or not is_cloud():
+    if urlparse(base_url).scheme == "https" or not warehouse_https_required():
         return True, None
     return False, INSECURE_SCHEME_ERROR
 

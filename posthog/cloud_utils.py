@@ -33,6 +33,11 @@ def is_cloud() -> bool:
     return _run_mode().is_cloud
 
 
+def warehouse_https_required() -> bool:
+    """HTTPS for warehouse source URLs. Off unless WAREHOUSE_REQUIRE_HTTPS is set."""
+    return bool(getattr(settings, "WAREHOUSE_REQUIRE_HTTPS", False))
+
+
 def is_dev_mode() -> bool:
     return bool(settings.DEBUG)
 
@@ -55,6 +60,8 @@ def get_cached_instance_license() -> Optional["License"]:
 
     try:
         from ee.models.license import License
+    except ImportError:
+        return None
     except ProgrammingError:
         # TRICKY - The license table may not exist if a migration is running
         pass

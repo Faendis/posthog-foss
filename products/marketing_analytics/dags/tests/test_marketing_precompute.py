@@ -53,7 +53,6 @@ from products.warehouse_sources.backend.facade.models import DataWarehouseTable
 
 _ENSURE = "products.marketing_analytics.dags.marketing_precompute.ensure_precomputed"
 _ACTIVE = "products.marketing_analytics.dags.marketing_precompute._recently_active_team_ids"
-_IS_CLOUD = "products.marketing_analytics.dags.marketing_precompute.is_cloud"
 _SYNC_EXECUTE = "products.marketing_analytics.dags.marketing_precompute.sync_execute"
 _FF = "products.marketing_analytics.backend.hogql_queries.marketing_analytics_config.feature_enabled_or_false"
 _DB = "products.marketing_analytics.dags.marketing_precompute.Database"
@@ -223,8 +222,7 @@ class TestConversionWarming(APIBaseTest):
             team.marketing_analytics_config.save()
         return team
 
-    @parameterized.expand([("cloud", True), ("self_hosted", False)])
-    def test_unset_audience_is_teams_with_a_precompute_read_flag(self, _name, cloud):
+    def test_unset_audience_is_teams_with_a_precompute_read_flag(self):
         # Reads are precompute-only for flagged teams, so the default audience must follow the flags. The
         # conversion and cost flags roll out independently, and cost reads never write, so a team with only
         # the cost flag on must be warmed too.
@@ -249,14 +247,13 @@ class TestConversionWarming(APIBaseTest):
 
         with (
             patch.dict(os.environ, {}, clear=False),
-            patch(_IS_CLOUD, return_value=cloud),
             patch(_SYNC_EXECUTE, return_value=[(costs_only.pk,), (costs_no_tables.pk,), (costs_unflagged.pk,)]),
             patch(_FF, side_effect=read_flag) as feature_enabled,
         ):
             os.environ.pop(SELECTED_TEAM_IDS_ENV_VAR, None)
             selected = get_selected_team_ids()
 
-        assert selected == (sorted([flagged.pk, costs_only.pk]) if cloud else [])
+        assert selected == sorted([flagged.pk, costs_only.pk])
         # Picking an audience is not a read, so the scan evaluates the read flags alone and records no
         # exposure. Otherwise every candidate team looks exposed to every flag, every hour.
         assert {call.args[0] for call in feature_enabled.call_args_list} <= {

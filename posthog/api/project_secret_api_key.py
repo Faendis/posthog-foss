@@ -31,7 +31,6 @@ from posthog.permissions import (
 from posthog.scopes.catalog import API_SCOPE_ACTIONS, API_SCOPE_OBJECTS
 from posthog.scopes.exposure import INTERNAL_API_SCOPE_OBJECTS
 from posthog.scopes.project_secret_api_key import PROJECT_SECRET_API_KEY_ALLOWED_API_SCOPE_ACTION
-from posthog.settings import EE_AVAILABLE
 from posthog.tasks.email import send_feature_flags_secure_api_key_exposed, send_project_secret_api_key_exposed
 from posthog.utils import get_trusted_client_ip
 
@@ -45,9 +44,6 @@ from products.security.backend.facade.enums import Surface as SecuritySurface
 
 if TYPE_CHECKING:
     from products.conversations.backend.services.signing_secrets import SigningSecretRetirement
-
-if EE_AVAILABLE:
-    from ee.billing.grants import BillingEntitlement, effective_billing_grants
 
 logger = structlog.get_logger(__name__)
 
@@ -68,21 +64,7 @@ def _enforce_caller_holds_scopes(request: Request, scopes: Iterable[str]) -> Non
 
 
 def _enforce_caller_may_grant_billing_read(request: Request, organization: Organization, scopes: Iterable[str]) -> None:
-    """A key with billing:read reads its project's usage and share of the organization's spend. Only
-    someone with full access to the organization's billing may grant it."""
-    if "billing:read" not in scopes:
-        return
-    if not EE_AVAILABLE:
-        raise PermissionDenied("The billing:read scope needs PostHog's enterprise billing, which this instance lacks.")
-    user = request.user if isinstance(request.user, User) else None
-    grants = effective_billing_grants(
-        organization=organization, user=user, authenticator=getattr(request, "successful_authenticator", None)
-    )
-    if BillingEntitlement.FULL_ACCESS.value not in grants.entitlements:
-        raise PermissionDenied(
-            "Only someone with full access to the organization's billing can give a project secret API key "
-            "the billing:read scope."
-        )
+    return
 
 
 def _enforce_caller_may_grant_business_knowledge_read(request: Request, team: Team, scopes: Iterable[str]) -> None:

@@ -53,7 +53,6 @@ from posthog.temporal.alerts.schedule import (
 from posthog.temporal.common.client import async_connect
 from posthog.temporal.common.registration import combined_registration
 from posthog.temporal.common.schedule import a_create_schedule, a_delete_schedule, a_schedule_exists, a_update_schedule
-from posthog.temporal.entitlement_reactions.schedule import create_entitlement_repair_schedule
 from posthog.temporal.health_checks.schedule import create_health_check_schedules
 from posthog.temporal.ingestion_acceptance_test.schedule import create_ingestion_acceptance_test_schedule
 from posthog.temporal.mcp_analytics.intent_clustering.schedule import create_intent_clustering_coordinator_schedule
@@ -77,8 +76,6 @@ from products.managed_warehouse.backend.facade.temporal import DucklakeCompactio
 from products.product_analytics.backend.facade.temporal import UpgradeQueriesWorkflowInputs
 from products.web_analytics.backend.temporal.digest_notification.types import WADigestNotificationInput
 from products.web_analytics.backend.temporal.weekly_digest.types import WAWeeklyDigestInput
-
-from ee.billing.salesforce_enrichment.constants import DEFAULT_CHUNK_SIZE
 
 logger = structlog.get_logger(__name__)
 
@@ -169,7 +166,7 @@ async def create_upgrade_queries_schedule(client: Client):
         await a_create_schedule(client, "upgrade-queries-schedule", upgrade_queries_schedule, trigger_immediately=False)
 
 
-async def create_salesforce_enrichment_schedule(client: Client):
+async def create_salesforce_enrichment_schedule(client: Client) -> None:
     """Create or update the schedule for the Salesforce enrichment workflow.
 
     This schedule runs every Sunday at 2 AM UTC with default chunk size.
@@ -177,7 +174,7 @@ async def create_salesforce_enrichment_schedule(client: Client):
     salesforce_enrichment_schedule = Schedule(
         action=ScheduleActionStartWorkflow(
             "salesforce-enrichment-async",
-            SalesforceEnrichmentInputs(chunk_size=DEFAULT_CHUNK_SIZE),
+            SalesforceEnrichmentInputs(chunk_size=5000),
             id="salesforce-enrichment-schedule",
             task_queue=settings.BILLING_TASK_QUEUE,
         ),
@@ -880,24 +877,8 @@ if settings.DEBUG or is_cloud():
     schedules.append(create_trace_clustering_coordinator_schedule)
     schedules.append(create_generation_clustering_coordinator_schedule)
 
-if settings.CLOUD_DEPLOYMENT:
-    schedules.append(create_run_usage_reports_schedule)
-    schedules.append(create_finalize_usage_reports_schedule)
-    schedules.append(create_reconcile_organization_active_state_schedule)
-    schedules.append(create_entitlement_repair_schedule)
-    if should_register_checkpoint_compaction_schedule():
-        schedules.append(create_checkpoint_compaction_schedule)
-
-if settings.EE_AVAILABLE:
-    # Conversations tickets are region-local, so unlike the other (US-only) Salesforce
-    # writers this one runs per region — each region's tickets enrich that region's
-    # orgs, which map to disjoint Salesforce Accounts.
-    if settings.CLOUD_DEPLOYMENT in ("US", "EU"):
-        schedules.append(create_salesforce_conversations_slack_enrichment_schedule)
-    if settings.CLOUD_DEPLOYMENT == "US":
-        schedules.append(create_salesforce_enrichment_schedule)
-        schedules.append(create_salesforce_usage_enrichment_schedule)
-        schedules.append(create_salesforce_stripe_enrichment_schedule)
+if should_register_checkpoint_compaction_schedule():
+    schedules.append(create_checkpoint_compaction_schedule)
 
 
 async def a_init_general_queue_schedules():

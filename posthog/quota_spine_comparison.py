@@ -7,25 +7,18 @@ A mismatch is reported once, when a usage report that started after it was first
 had a full quota run to reach billing's limiting. Until then it may only be a matter of timing.
 """
 
-import json
 from collections import Counter
 from collections.abc import Mapping, Set
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Literal, TypedDict
 
-from django.conf import settings
-from django.utils import timezone
-
 import structlog
+from ee.billing.billing_types import BillingLimit, BillingLimits
 
-from posthog.cloud_utils import get_cached_instance_license, is_cloud
-from posthog.ph_client import feature_enabled_or_false, ph_scoped_capture
-from posthog.redis import get_client
+from posthog.ph_client import feature_enabled_or_false
 from posthog.utils import get_instance_region
 
-from ee.billing.billing_manager import BillingManager
-from ee.billing.billing_types import BillingLimit, BillingLimits
 from ee.billing.quota_limiting import GRACE_PERIOD_EXEMPT_RESOURCES, QuotaLimitingRunResult, QuotaResource
 
 logger = structlog.get_logger(__name__)
@@ -210,31 +203,4 @@ def _enabled() -> bool:
 
 
 def compare_with_spine(run: QuotaLimitingRunResult) -> None:
-    """Report where billing's limiting disagrees with this quota run. Off unless its flag is on."""
-    license = get_cached_instance_license()
-    if not is_cloud() or license is None or not _enabled():
-        return
-    quota = quota_levels(run)
-    spine = BillingManager(license).get_limiting(sorted({organization_id for organization_id, _ in quota}))
-    redis = get_client()
-    previous: State = json.loads(redis.get(STATE_KEY) or "null") or EMPTY
-    state, confirmed = compare(quota, spine, previous, timezone.now(), run.discarded_orgs)
-    # The events are delivered before the state says so. A delivery that fails raises, and the next run repeats it.
-    with ph_scoped_capture(event_region=get_instance_region(), raise_on_error=True) as capture:
-        for mismatch in confirmed:
-            capture(
-                distinct_id=mismatch["organization_id"],
-                event=MISMATCH_EVENT,
-                properties=dict(mismatch),
-                groups={"instance": settings.SITE_URL, "organization": mismatch["organization_id"]},
-            )
-    redis.set(STATE_KEY, json.dumps(state), ex=STATE_TTL)
-    decided = sum(map(len, (*run.quota_limited_orgs.values(), *run.quota_limiting_suspended_orgs.values())))
-    logger.info(
-        "quota_limiting_spine_comparison",
-        usage_through=spine["usage_through"],
-        compared=len(quota),
-        left_out=decided - len(quota),
-        confirmed=dict(Counter(mismatch["label"] for mismatch in confirmed)),
-        mismatches=dict(labels(state)),
-    )
+    return

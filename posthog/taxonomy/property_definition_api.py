@@ -36,7 +36,6 @@ from posthog.hogql_queries.utils.event_usage import PROPERTY_USAGE_APP_SOURCE, p
 from posthog.models import Team, User
 from posthog.models.activity_logging.activity_log import Detail, log_activity
 from posthog.models.utils import UUIDT
-from posthog.settings import EE_AVAILABLE
 from posthog.taxonomy.definition_listing import (
     DEFINITION_LIST_STATEMENT_TIMEOUT_MS,
     DefinitionListTimedOut,
@@ -55,6 +54,8 @@ from posthog.utils import relative_date_parse
 from products.event_definitions.backend.facade.api import lock_definition_for_delete
 from products.event_definitions.backend.models import EventProperty, PropertyDefinition, PropertyDefinitionMetadata
 from products.event_definitions.backend.models.property_definition import effective_project_id_expr
+
+EE_AVAILABLE = False
 
 tracer = trace.get_tracer(__name__)
 
@@ -81,11 +82,6 @@ class PropertyDefinitionsTimedOut(DefinitionListTimedOut):
 
 @functools.cache
 def property_definition_model(is_enterprise: bool) -> type[PropertyDefinition]:
-    """The model the list query runs through, which the enterprise extension replaces."""
-    if is_enterprise:
-        from ee.models.property_definition import EnterprisePropertyDefinition
-
-        return EnterprisePropertyDefinition
     return PropertyDefinition
 
 

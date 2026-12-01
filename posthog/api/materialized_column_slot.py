@@ -15,12 +15,15 @@ from posthog.models import MaterializedColumnSlot, MaterializedColumnSlotState, 
 from posthog.models.activity_logging.activity_log import Change, Detail, log_activity
 from posthog.models.materialized_column_slots import MAX_SLOTS_PER_TEAM
 from posthog.permissions import IsStaffUserOrImpersonating
-from posthog.settings import EE_AVAILABLE
 
 from products.event_definitions.backend.models import PropertyDefinition
 
-if EE_AVAILABLE:
-    from ee.clickhouse.materialized_columns.columns import get_materialized_columns
+EE_AVAILABLE = False
+
+
+def get_materialized_columns(table: str) -> dict:
+    return {}
+
 
 logger = structlog.get_logger(__name__)
 

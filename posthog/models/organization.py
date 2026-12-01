@@ -173,6 +173,52 @@ def default_is_ai_training_opted_in():
     return getattr(settings, "CLOUD_DEPLOYMENT", None) != "EU"
 
 
+_SELF_HOST_PRODUCT_FEATURES: tuple[AvailableFeature, ...] = (
+    AvailableFeature.ACCESS_CONTROL,
+    AvailableFeature.ADVANCED_PERMISSIONS,
+    AvailableFeature.ROLE_BASED_ACCESS,
+    AvailableFeature.PROPERTY_ACCESS_CONTROL,
+    AvailableFeature.PATHS_ADVANCED,
+    AvailableFeature.CORRELATION_ANALYSIS,
+    AvailableFeature.BEHAVIORAL_COHORT_FILTERING,
+    AvailableFeature.SURVEYS_STYLING,
+    AvailableFeature.SURVEYS_TEXT_HTML,
+    AvailableFeature.SURVEYS_RECURRING,
+    AvailableFeature.SURVEYS_MULTIPLE_QUESTIONS,
+    AvailableFeature.RECORDINGS_PLAYLISTS,
+    AvailableFeature.RECORDINGS_FILE_EXPORT,
+    AvailableFeature.ALERTS,
+    AvailableFeature.DATA_PIPELINES,
+    AvailableFeature.AUDIT_LOGS,
+    AvailableFeature.APPROVALS,
+    AvailableFeature.TWO_FACTOR_ENFORCEMENT,
+    AvailableFeature.IP_RESTRICTIONS,
+    AvailableFeature.ORGANIZATION_SECURITY_SETTINGS,
+    AvailableFeature.PERSONAL_API_KEYS,
+    AvailableFeature.GROUP_ANALYTICS,
+    AvailableFeature.SOCIAL_SSO,
+    AvailableFeature.SAML,
+    AvailableFeature.OIDC,
+    AvailableFeature.SCIM,
+    AvailableFeature.SSO_ENFORCEMENT,
+)
+
+
+def _self_host_product_features() -> list[ProductFeature]:
+    return [
+        {
+            "key": feature.value,
+            "name": feature.value.replace("_", " ").capitalize(),
+            "description": "",
+            "unit": None,
+            "limit": None,
+            "note": None,
+            "is_plan_default": True,
+        }
+        for feature in _SELF_HOST_PRODUCT_FEATURES
+    ]
+
+
 class Organization(ModelActivityMixin, UUIDTModel):
     class Meta:
         indexes = [
@@ -477,15 +523,11 @@ class Organization(ModelActivityMixin, UUIDTModel):
 
     def update_available_product_features(self) -> list[ProductFeature]:
         """Updates field `available_product_features`. Does not `save()`."""
-        if is_cloud() or self.usage:
-            # Since billing V2 we just use the field which is updated when the billing service is called
-            return self.available_product_features or []
-
         try:
             from ee.models.license import License
         except ImportError:
-            self.available_product_features = []
-            return []
+            self.available_product_features = _self_host_product_features()
+            return self.available_product_features
 
         self.available_product_features = []
 
@@ -504,6 +546,8 @@ class Organization(ModelActivityMixin, UUIDTModel):
                 self.available_product_features = [
                     {"key": feature, "name": " ".join(feature.split(" ")).capitalize()} for feature in features
                 ]
+            else:
+                self.available_product_features = _self_host_product_features()
 
         return self.available_product_features
 
@@ -1044,19 +1088,10 @@ def clean_up_event_streams_on_membership_removal(sender, instance: OrganizationM
 
 
 @receiver(models.signals.post_delete, sender=OrganizationMembership)
-def sync_billing_on_membership_removal(sender, instance: OrganizationMembership, **kwargs):
-    from posthog.tasks.sync_billing import sync_members_to_billing
-
-    if not is_cloud():
-        return
-
-    organization_id = str(instance.organization_id)
-
-    def _sync_if_org_exists():
-        if Organization.objects.filter(id=organization_id).exists():
-            sync_members_to_billing.delay(organization_id)
-
-    transaction.on_commit(_sync_if_org_exists)
+def sync_billing_on_membership_removal(
+    sender: type[OrganizationMembership], instance: OrganizationMembership, **kwargs
+) -> None:
+    return
 
 
 @receiver(models.signals.pre_save, sender=OrganizationMembership)
@@ -1077,25 +1112,10 @@ def organization_membership_saved(sender: Any, instance: OrganizationMembership,
 
 
 @receiver(post_save, sender=OrganizationMembership)
-def sync_billing_on_membership_save(sender, instance: OrganizationMembership, created: bool, **kwargs):
-    # Covers any path that creates a membership or changes its level, including
-    # Organization.bootstrap, the Vercel integration, and direct ORM saves that
-    # bypass OrganizationMemberSerializer. Mirrors sync_billing_on_membership_removal.
-    from posthog.tasks.sync_billing import sync_members_to_billing
-
-    if not is_cloud():
-        return
-
-    if not created and not getattr(instance, "_level_changed", False):
-        return
-
-    organization_id = str(instance.organization_id)
-
-    def _sync_if_org_exists():
-        if Organization.objects.filter(id=organization_id).exists():
-            sync_members_to_billing.delay(organization_id)
-
-    transaction.on_commit(_sync_if_org_exists)
+def sync_billing_on_membership_save(
+    sender: type[OrganizationMembership], instance: OrganizationMembership, created: bool, **kwargs
+) -> None:
+    return
 
 
 @receiver(post_save, sender=Organization)

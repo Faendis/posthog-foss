@@ -36,7 +36,7 @@ export function HelpMenu({ iconOnly = false }: { iconOnly?: boolean }): JSX.Elem
     const { isHelpMenuOpen, triggerBadgeContent, triggerBadgeStatus } = useValues(helpMenuLogic)
     const { setHelpMenuOpen } = useActions(helpMenuLogic)
     const { user } = useValues(userLogic)
-    const { isCloudOrDev, preflight } = useValues(preflightLogic)
+    const { preflight } = useValues(preflightLogic)
     const { reportAccountOwnerClicked } = useActions(eventUsageLogic)
     const { billing } = useValues(billingLogic)
     const { postHogStatusTooltip, postHogStatusBadgeStatus, postHogStatusBadgeContent, statusPageUrl } =
@@ -226,21 +226,6 @@ export function HelpMenu({ iconOnly = false }: { iconOnly?: boolean }): JSX.Elem
                                         </Link>
                                     )}
                                 />
-
-                                {!isCloudOrDev && (
-                                    <Menu.Item
-                                        render={(props) => (
-                                            <Link
-                                                {...props}
-                                                to={urls.moveToPostHogCloud()}
-                                                buttonProps={{ menuItem: true }}
-                                                data-attr="help-menu-upgrade-to-cloud-button"
-                                            >
-                                                Try PostHog Cloud
-                                            </Link>
-                                        )}
-                                    />
-                                )}
 
                                 {user?.is_staff && (
                                     <Menu.SubmenuRoot>

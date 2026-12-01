@@ -14,9 +14,9 @@ from products.warehouse_sources.sources.sdk import (
     ResumableSourceManager,
     SourceResponse,
     _is_host_safe,
-    is_cloud,
     make_tracked_session,
     retry_with_deadline,
+    warehouse_https_required,
 )
 from products.warehouse_sources.sources.teamcity.settings import (
     DOWNLOAD_CHUNK_BYTES,
@@ -124,7 +124,7 @@ def _check_host_safe(host: str, team_id: int) -> None:
     PostHog may sit next to an internal TeamCity server over http, so http stays allowed.
     """
     parsed = urlparse(normalize_host(host))
-    if is_cloud() and parsed.scheme != "https":
+    if warehouse_https_required() and parsed.scheme != "https":
         raise ValueError(f"Invalid TeamCity server URL: {host!r} must use https:// on PostHog Cloud")
     is_safe, error = _is_host_safe(parsed.hostname or "", team_id)
     if not is_safe:

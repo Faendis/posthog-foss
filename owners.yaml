@@ -128,7 +128,6 @@ rules:
           - '/posthog/api/__init__.py'
           - '/posthog/api/rest_router.py'
           - '/posthog/api/routing.py'
-          - '/posthog/ee_urls.py'
           - '/posthog/frontend_views.py'
           - '/posthog/github/'
           - '/posthog/ingress/'

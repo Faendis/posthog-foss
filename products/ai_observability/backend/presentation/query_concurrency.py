@@ -20,7 +20,7 @@ logger = structlog.get_logger(__name__)
 
 
 def _api_key_concurrency_limit(team: Team) -> int | None:
-    if not settings.EE_AVAILABLE or not settings.API_QUERIES_ENABLED:
+    if not settings.API_QUERIES_ENABLED:
         return None
     feature = team.organization.get_available_feature(AvailableFeature.API_QUERIES_CONCURRENCY)
     return feature.get("limit") if feature else None

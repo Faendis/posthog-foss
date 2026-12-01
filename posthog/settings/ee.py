@@ -1,8 +1,3 @@
-EE_AVAILABLE = False
+from posthog.settings.ee_stub import install
 
-try:
-    from ee.apps import EnterpriseConfig  # noqa: F401
-except ImportError:
-    pass
-else:
-    EE_AVAILABLE = True
+install()

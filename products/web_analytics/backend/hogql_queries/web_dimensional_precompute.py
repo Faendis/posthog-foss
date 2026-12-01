@@ -71,15 +71,16 @@ def dimensional_team_ids() -> list[int]:
     """Resolve the teams the writer fills and whose tiles read the dimensional tables by default.
 
     The env var wins if set (even to empty): a comma-separated list, blank/invalid
-    entries skipped. If unset, fall back to the current region's default — but only
-    on PostHog Cloud; self-hosted defaults to none so the job never runs for
-    unrelated teams that happen to share those IDs.
+    entries skipped. If unset on a self-hosted instance, every local team is included.
+    On PostHog Cloud the region's rollout list is used instead.
     """
     raw = os.getenv(SELECTED_TEAM_IDS_ENV_VAR)
     if raw is not None:
         return [int(part.strip()) for part in raw.split(",") if part.strip().isdigit()]
     if not is_cloud():
-        return []
+        from posthog.models.team.team import Team
+
+        return list(Team.objects.order_by("id").values_list("id", flat=True))
     region = (settings.CLOUD_DEPLOYMENT or "").upper()
     return list(DEFAULT_ROLLOUT_TEAM_IDS_BY_REGION.get(region, []))
 

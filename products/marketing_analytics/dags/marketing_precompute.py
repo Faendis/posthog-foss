@@ -63,7 +63,6 @@ from posthog.hogql.modifiers import create_default_modifiers_for_team
 
 from posthog.clickhouse.client.execute import KillSwitchLevel, get_kill_switch_level, sync_execute
 from posthog.clickhouse.query_tagging import Feature, Product, tag_queries
-from posthog.cloud_utils import is_cloud
 from posthog.dags.common import (
     JobOwners,
     LogContext,
@@ -256,7 +255,7 @@ def get_selected_team_ids() -> list[int]:
     `marketing-analytics-precomputation` read flag on, and a recently active team with a warehouse table and
     the `marketing-analytics-costs-precomputation` flag on. A flagged team the warmer skips reads not-ready
     for conversions, and reads costs from the live union.
-    Cloud only: self-hosted has no flag rollout to follow. Set, the env var wins (even when empty, as a
+    Cloud and self-hosted share this audience. Set, the env var wins (even when empty, as a
     kill switch): a comma-separated list with blank or invalid entries skipped.
 
     `auto` warms every team that both has a conversion goal (`TeamMarketingAnalyticsConfig`) and has
@@ -265,7 +264,7 @@ def get_selected_team_ids() -> list[int]:
     """
     raw = os.getenv(SELECTED_TEAM_IDS_ENV_VAR)
     if raw is None:
-        return sorted(set(_read_flag_team_ids()) | _costs_flag_team_ids()) if is_cloud() else []
+        return sorted(set(_read_flag_team_ids()) | _costs_flag_team_ids())
     if raw.strip().lower() != AUTO_AUDIENCE:
         return [int(part.strip()) for part in raw.split(",") if part.strip().isdigit()]
 

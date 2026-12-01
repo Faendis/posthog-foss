@@ -174,10 +174,19 @@ def system_status() -> Generator[SystemStatusRow]:
 
 
 def is_alive() -> bool:
+    # sync_execute rejects a query that has no product and feature tag while DEBUG is on.
+    # This probe only answers whether the server accepts a connection, so it uses the
+    # untagged client meant for ClickHouse state.
     try:
-        sync_execute("SELECT 1")
+        from posthog.clickhouse.client.connection import default_client
+
+        client = default_client()
+        try:
+            client.execute("SELECT 1")
+        finally:
+            client.disconnect()
         return True
-    except:
+    except Exception:
         return False
 
 

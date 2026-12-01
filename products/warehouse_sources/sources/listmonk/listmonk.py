@@ -24,11 +24,11 @@ from products.warehouse_sources.sources.sdk import (
     SinglePagePaginator,
     SourceResponse,
     frozen,
-    is_cloud,
     make_tracked_session,
     parse_datetime_value,
     rest_api_resource,
     validate_via_probe,
+    warehouse_https_required,
 )
 
 REQUEST_TIMEOUT = 60
@@ -60,7 +60,7 @@ def normalize_host(host: str) -> str:
     parsed = urlparse(host)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError(f"Invalid Listmonk instance URL: {host}")
-    if parsed.scheme == "http" and is_cloud():
+    if parsed.scheme == "http" and warehouse_https_required():
         raise ValueError("Listmonk instance URL must use https")
     # urlparse reads a backslash and "@" as userinfo, while urllib3 reads the backslash as an
     # authority separator, so `http://127.0.0.1\@example.com` would validate one host and connect

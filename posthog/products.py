@@ -1,4 +1,5 @@
 import json
+import logging
 import importlib
 import importlib.util
 from collections import defaultdict
@@ -15,6 +16,8 @@ from posthog.schema_enums import ProductItemCategory, ProductKey
 
 # Products are Django apps under `products/`, installed as `products.<name>.backend`.
 PRODUCT_MODULE_PREFIX = "products."
+
+logger = logging.getLogger(__name__)
 
 
 def is_product_module(module_name: str) -> bool:
@@ -48,12 +51,16 @@ def _has_submodule(app_name: str, submodule: str) -> bool:
     return True
 
 
-def load_product_modules(submodule: str, *, skip: Callable[[AppConfig], bool] | None = None) -> Iterator[ModuleType]:
+def load_product_modules(
+    submodule: str, *, skip: Callable[[AppConfig], bool] | None = None, tolerate_import_errors: bool = False
+) -> Iterator[ModuleType]:
     """Import `<product app>.<submodule>` for every product that has one.
 
     How core picks up per-product declarations (`routes`, `data_freshness`, ...) without a
     hand-maintained list. The lookup imports nothing, so a real ImportError inside a product's
     module surfaces from the import itself instead of reading as "this product doesn't have one".
+    `tolerate_import_errors` logs that failure and continues, for the API and Temporal worker,
+    where one product must not take the process down.
 
     Products are imported dynamically here, so the core->product edges are invisible to import
     tooling (tach/grimp). Accepted on purpose, as the alternative duplicates PRODUCTS_APPS.
@@ -66,7 +73,13 @@ def load_product_modules(submodule: str, *, skip: Callable[[AppConfig], bool] | 
             continue
         if not _has_submodule(app_name, submodule):
             continue
-        yield importlib.import_module(f"{app_name}.{submodule}")
+        # One product that still imports a removed ee symbol must not take down the API or the worker.
+        try:
+            yield importlib.import_module(f"{app_name}.{submodule}")
+        except Exception:
+            if not tolerate_import_errors:
+                raise
+            logger.exception("product_module_import_failed", extra={"app": app_name, "submodule": submodule})
 
 
 # This module loads at django.setup() via the file-system product list; posthog.schema

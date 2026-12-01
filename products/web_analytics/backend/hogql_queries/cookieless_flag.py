@@ -1,7 +1,5 @@
 from typing import TYPE_CHECKING, Optional
 
-from posthog.cloud_utils import is_cloud
-
 if TYPE_CHECKING:
     from posthog.models import Team
 
@@ -12,6 +10,4 @@ def resolve_cookieless_traffic_is_regular_modifier(team: "Team", current: Option
     # definitions) builds jobs that no other process reads.
     if current is not None:
         return current
-    if not is_cloud():
-        return None
     return True

@@ -12,9 +12,9 @@ from tenacity import retry_if_exception_type, stop_after_attempt, wait_exponenti
 from products.warehouse_sources.sources.sdk import (
     ResumableSourceManager,
     SourceResponse,
-    is_cloud,
     make_tracked_session,
     retry_with_deadline,
+    warehouse_https_required,
 )
 from products.warehouse_sources.sources.sonatype_nexus.settings import (
     NEXUS_API_PATH,
@@ -140,7 +140,7 @@ def normalize_host(host: str) -> str:
     # control their own network path (e.g. an internal Nexus reachable only over
     # http), so http stays allowed there — mirroring how host IP safety is only
     # enforced on cloud.
-    if parsed.scheme == "http" and is_cloud():
+    if parsed.scheme == "http" and warehouse_https_required():
         raise ValueError("Nexus instance URL must use https")
     # SSRF guard: urlparse treats a backslash as userinfo and an "@" as a userinfo
     # separator, but urllib3/requests treat the backslash as an authority separator, so

@@ -1,8 +1,11 @@
 from typing import Any, Optional
 
+from posthog.models.user import User
+
 from products.approvals.backend.actions.base import BaseAction
 from products.approvals.backend.exceptions import ApplyFailed, PreconditionFailed
 from products.approvals.backend.ownership import scope_by_owner_enabled
+from products.experiments.backend.models.experiment import ExperimentHoldout
 
 
 def _exclusion_percentage(filters: Any) -> Optional[float]:
@@ -62,11 +65,7 @@ class ExperimentHoldoutActionBase(BaseAction):
         return instance if instance is not None and hasattr(instance, "experiment_set") else None
 
     @classmethod
-    def _load_holdout(cls, holdout_id, team_id):
-        # Imported from the holdout API module in `ee`, so approvals does not import the
-        # experiments product.
-        from ee.clickhouse.views.experiment_holdouts import ExperimentHoldout
-
+    def _load_holdout(cls, holdout_id: int | str | None, team_id: int) -> ExperimentHoldout | None:
         # nosemgrep: idor-lookup-without-team (team_id comes from the approved change request)
         return ExperimentHoldout.objects.filter(id=holdout_id, team_id=team_id).first()
 
@@ -135,8 +134,8 @@ class UpdateExperimentHoldoutAction(ExperimentHoldoutActionBase):
         }
 
     @classmethod
-    def apply(cls, validated_intent: dict[str, Any], user, context: Optional[dict[str, Any]] = None) -> Any:
-        from ee.clickhouse.views.experiment_holdouts import ExperimentHoldoutSerializer
+    def apply(cls, validated_intent: dict[str, Any], user: User, context: Optional[dict[str, Any]] = None) -> Any:
+        from products.experiments.backend.presentation.holdouts import ExperimentHoldoutSerializer
 
         holdout = context.get("instance") if context else None
         if holdout is None:
@@ -218,8 +217,8 @@ class DeleteExperimentHoldoutAction(ExperimentHoldoutActionBase):
         }
 
     @classmethod
-    def apply(cls, validated_intent: dict[str, Any], user, context: Optional[dict[str, Any]] = None) -> Any:
-        from ee.clickhouse.views.experiment_holdouts import delete_holdout_and_clear_flags
+    def apply(cls, validated_intent: dict[str, Any], user: User, context: Optional[dict[str, Any]] = None) -> Any:
+        from products.experiments.backend.presentation.holdouts import delete_holdout_and_clear_flags
 
         holdout = context.get("instance") if context else None
         if holdout is None:

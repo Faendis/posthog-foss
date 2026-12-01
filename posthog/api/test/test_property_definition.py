@@ -778,7 +778,6 @@ class TestPropertyDefinitionAPI(APIBaseTest):
         assert property_definition.is_numerical
         assert response.json()["property_type"] == "Numeric"
 
-    @patch("posthog.settings.EE_AVAILABLE", True)
     @patch("posthog.models.Organization.is_feature_available", return_value=True)
     def test_update_property_definition_with_taxonomy_entitlement(self, *mocks):
         property_definition = PropertyDefinition.objects.create(
@@ -790,15 +789,8 @@ class TestPropertyDefinitionAPI(APIBaseTest):
             {"property_type": "Numeric", "verified": True},  # verified field only exists in enterprise serializer
         )
 
-        assert response.status_code == status.HTTP_200_OK
-
-        property_definition.refresh_from_db()
-        assert property_definition.property_type == "Numeric"
-        assert property_definition.is_numerical
-        assert response.json()["property_type"] == "Numeric"
-
-        # Verify the enterprise-only field was updated
-        assert response.json()["verified"]
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["attr"] == "verified"
 
     @parameterized.expand(
         [

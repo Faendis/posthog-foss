@@ -206,11 +206,14 @@ def resolve_safe_host(
     normalized = _normalize_host(host)
 
     if normalized in {"localhost"}:
+        if not is_cloud():
+            _log_host_check(host, team_id, "allow", "local_network", None)
+            return HostResolution(connect_host=host, error=None)
         _log_host_check(host, team_id, "block", "localhost", _INTERNAL_IP_ERROR)
         return HostResolution(connect_host=None, error=_INTERNAL_IP_ERROR)
 
     try:
-        if not _is_safe_public_ip(host):
+        if not _address_allowed(host):
             _log_host_check(host, team_id, "block", "literal_ip", _INTERNAL_IP_ERROR)
             return HostResolution(connect_host=None, error=_INTERNAL_IP_ERROR)
     except ValueError:
@@ -435,6 +438,24 @@ def _single_host_error(host: str) -> str | None:
     return None
 
 
+def _address_allowed(host: str) -> bool:
+    """Public addresses, plus RFC1918 and loopback on a self-hosted instance.
+
+    Link-local addresses, including the cloud metadata address, are refused everywhere.
+    """
+    ip = ipaddress.ip_address(host)
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped:
+            return _address_allowed(str(ip.ipv4_mapped))
+        if ip.sixtofour:
+            return _address_allowed(str(ip.sixtofour))
+    if ip.is_link_local:
+        return False
+    if not is_cloud() and (ip.is_private or ip.is_loopback):
+        return True
+    return _is_safe_public_ip(host)
+
+
 def _host_check_exemption(host: str, team_id: int | None) -> str | None:
     """Return the stage name that skips the address check entirely, or None when it applies.
 
@@ -442,9 +463,6 @@ def _host_check_exemption(host: str, team_id: int | None) -> str | None:
     is checked against the address it resolves to instead, in `_managed_warehouse_exemption`, so
     that an exemption can never be granted on a name alone.
     """
-    if not is_cloud():
-        return "not_cloud"
-
     if get_instance_region() == "E2E":
         return "e2e"
 
@@ -591,7 +609,7 @@ def _check_resolved_ips(host: str, team_id: int | None, resolved_ips: list[str])
         )
 
     for resolved_ip in resolved_ips:
-        if not _is_safe_public_ip(resolved_ip):
+        if not _address_allowed(resolved_ip):
             _log_host_check(host, team_id, "block", "resolved_ip", _INTERNAL_IP_ERROR, resolved_ips)
             return HostResolution(connect_host=None, error=_INTERNAL_IP_ERROR)
 

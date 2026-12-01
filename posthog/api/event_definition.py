@@ -71,7 +71,6 @@ from posthog.models.user import User
 from posthog.models.utils import UUIDT
 from posthog.permissions import is_scout_sandbox_request, is_service_auth
 from posthog.rate_limit import PersonalApiKeyOrUserRateThrottle
-from posthog.settings import EE_AVAILABLE
 from posthog.taxonomy.definition_listing import (
     DEFINITION_LIST_STATEMENT_TIMEOUT_MS,
     DefinitionListTimedOut,
@@ -97,6 +96,8 @@ from products.event_definitions.backend.facade.api import (
 )
 from products.event_definitions.backend.models import EventDefinition, EventDefinitionMetadata
 from products.event_definitions.backend.models.property_definition import effective_project_id_expr
+
+EE_AVAILABLE = False
 
 if TYPE_CHECKING:
     from ee.models.event_definition import EnterpriseEventDefinition
@@ -130,11 +131,6 @@ class EventDefinitionsTimedOut(DefinitionListTimedOut):
 
 @functools.cache
 def event_definition_model(is_enterprise: bool) -> type[EventDefinition]:
-    """The model the list query runs through, which the enterprise extension replaces."""
-    if is_enterprise:
-        from ee.models.event_definition import EnterpriseEventDefinition
-
-        return EnterpriseEventDefinition
     return EventDefinition
 
 

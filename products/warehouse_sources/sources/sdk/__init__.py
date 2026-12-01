@@ -10,7 +10,7 @@ Django settings. That is not true yet: several origin modules import Django mode
 """
 
 from posthog.cache_utils import cache_for
-from posthog.cloud_utils import is_cloud
+from posthog.cloud_utils import is_cloud, warehouse_https_required
 from posthog.credentials_service.errors import CredentialsSecretError
 from posthog.dataclasses import frozen
 from posthog.egress.slack.transport import slack_request
@@ -658,6 +658,7 @@ __all__ = [
     "incremental_field",
     "interruptible_wait",
     "is_cloud",
+    "warehouse_https_required",
     "is_databricks_workspace_host",
     "is_format_inferable",
     "is_retryable_status",

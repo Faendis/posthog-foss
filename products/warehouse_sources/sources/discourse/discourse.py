@@ -31,10 +31,10 @@ from products.warehouse_sources.sources.sdk import (
     _is_host_safe,
     build_dependent_resource,
     frozen,
-    is_cloud,
     make_tracked_session,
     parse_datetime_value,
     rest_api_resource,
+    warehouse_https_required,
 )
 
 REQUEST_TIMEOUT_SECONDS = 30
@@ -80,7 +80,7 @@ def _validated_hostname(base_url: str) -> Optional[str]:
     # The API key rides in a header on every request, so plaintext http would leak it to any
     # network observer once it egresses over the public internet. Self-hosted operators control
     # their own network path, so http stays allowed there (mirrors Unleash/Gitea).
-    if parsed.scheme == "http" and is_cloud():
+    if parsed.scheme == "http" and warehouse_https_required():
         return None
     hostname = parsed.hostname
     if not hostname or not re.match(r"^[A-Za-z0-9.\-]+$", hostname):

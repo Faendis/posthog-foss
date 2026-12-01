@@ -116,9 +116,8 @@ def stats(request):
     return JsonResponse(stats_response)
 
 
-def robots_txt(request):
-    # Block all on self-hosted instances
-    if not is_cloud():
+def robots_txt(request: HttpRequest) -> HttpResponse:
+    if getattr(settings, "ROBOTS_TXT_DISALLOW_ALL", True):
         return HttpResponse("User-agent: *\nDisallow: /", content_type="text/plain")
 
     ROBOTS_TXT_CONTENT = """User-agent: *
@@ -216,15 +215,13 @@ def preflight_check(request: HttpRequest) -> JsonResponse:
 
     response = {
         "django": True,
-        "redis": in_cloud or _traced("preflight.is_redis_alive", is_redis_alive) or settings.TEST,
-        "plugins": in_cloud or _traced("preflight.is_plugin_server_alive", is_plugin_server_alive) or settings.TEST,
-        "celery": in_cloud or _traced("preflight.is_celery_alive", is_celery_alive) or settings.TEST,
-        "clickhouse": in_cloud
-        or _traced("preflight.is_clickhouse_connected", is_clickhouse_connected)
-        or settings.TEST,
-        "kafka": in_cloud or _traced("preflight.is_kafka_connected", is_kafka_connected),
-        "db": in_cloud or _traced("preflight.is_postgres_alive", is_postgres_alive),
-        "initiated": in_cloud or _traced("preflight.organization_exists", Organization.objects.exists),
+        "redis": _traced("preflight.is_redis_alive", is_redis_alive) or settings.TEST,
+        "plugins": _traced("preflight.is_plugin_server_alive", is_plugin_server_alive) or settings.TEST,
+        "celery": _traced("preflight.is_celery_alive", is_celery_alive) or settings.TEST,
+        "clickhouse": _traced("preflight.is_clickhouse_connected", is_clickhouse_connected) or settings.TEST,
+        "kafka": _traced("preflight.is_kafka_connected", is_kafka_connected),
+        "db": _traced("preflight.is_postgres_alive", is_postgres_alive),
+        "initiated": _traced("preflight.organization_exists", Organization.objects.exists),
         "cloud": in_cloud,
         "batch_exports_enabled": settings.BATCH_EXPORTS_ENABLED,
         "demo": settings.DEMO,

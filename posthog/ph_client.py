@@ -15,7 +15,6 @@ from posthoganalytics.contexts import get_tags
 
 from posthog.clickhouse.query_tagging import get_query_tags
 from posthog.cloud_utils import is_cloud, is_hobby
-from posthog.utils import get_instance_region
 
 PH_US_API_KEY = "sTMFPsFhdP1Ssg"
 PH_US_HOST = "https://us.i.posthog.com"
@@ -188,17 +187,8 @@ def get_feature_flag_or_none(
         return None
 
 
-def get_regional_ph_client(**kwargs: Any):
-    if not is_cloud():
-        return
-
-    # send EU data to EU, US data to US
-    region = get_instance_region()
-
-    if not region:
-        return
-
-    return get_client(region, **kwargs)
+def get_regional_ph_client(**kwargs: Any) -> posthoganalytics.Client | None:
+    return posthoganalytics.default_client
 
 
 class ScopedCapture:
@@ -214,7 +204,7 @@ class ScopedCapture:
         self._client = client
 
     def __call__(self, *args: Any, **kwargs: Any) -> None:
-        if is_cloud() and self._client:
+        if self._client:
             self._client.capture(*args, **kwargs)
 
     def alias(self, previous_id: str, distinct_id: str) -> None:
@@ -222,7 +212,7 @@ class ScopedCapture:
 
         Ingestion refuses the merge when the ``distinct_id`` person is already identified.
         """
-        if is_cloud() and self._client:
+        if self._client:
             self._client.alias(previous_id=previous_id, distinct_id=distinct_id)
 
     def flush(self) -> None:

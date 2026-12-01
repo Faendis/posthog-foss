@@ -694,7 +694,6 @@ class TestEventDefinitionAPI(APIBaseTest):
         assert response.status_code == status.HTTP_200_OK
         assert [r["name"] for r in response.json()["results"]] == [r["name"] for r in baseline.json()["results"]]
 
-    @patch("posthog.settings.EE_AVAILABLE", True)
     @patch("posthog.models.Organization.is_feature_available", return_value=True)
     def test_update_event_definition_with_taxonomy_entitlement(self, *mocks):
         event_definition = EventDefinition.objects.create(team=self.demo_team, name="test_event")
@@ -704,10 +703,8 @@ class TestEventDefinitionAPI(APIBaseTest):
             {"verified": True},  # verified field only exists in enterprise serializer
         )
 
-        assert response.status_code == status.HTTP_200_OK
-
-        # Verify the enterprise-only field was updated
-        assert response.json()["verified"]
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["attr"] == "verified"
 
     def test_create_event_definition_basic(self):
         """Test creating a basic event definition with just a name"""
@@ -837,7 +834,6 @@ class TestEventDefinitionAPI(APIBaseTest):
         assert response.status_code == status.HTTP_200_OK
         assert response.json() == {"primary_properties": {}}
 
-    @patch("posthog.settings.EE_AVAILABLE", True)
     @patch("posthog.models.Organization.is_feature_available", return_value=True)
     def test_update_event_definition_primary_property(self, *mocks):
         event_definition = EventDefinition.objects.create(team=self.demo_team, name="checkout_started")
@@ -853,7 +849,6 @@ class TestEventDefinitionAPI(APIBaseTest):
         event_definition.refresh_from_db()
         assert event_definition.primary_property == "checkout_id"
 
-    @patch("posthog.settings.EE_AVAILABLE", True)
     @patch("posthog.models.Organization.is_feature_available", return_value=True)
     def test_clear_event_definition_primary_property(self, *mocks):
         event_definition = EventDefinition.objects.create(

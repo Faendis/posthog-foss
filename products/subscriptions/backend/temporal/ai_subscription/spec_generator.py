@@ -1,7 +1,5 @@
 import re
 import uuid
-import atexit
-import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -26,15 +24,12 @@ from posthog.hogql.parser import parse_select
 from posthog.hogql.visitor import TraversingVisitor
 
 from posthog import event_usage
-from posthog.cloud_utils import is_cloud
 from posthog.dataclasses import frozen
 from posthog.hogql_queries.ai.team_taxonomy_query_runner import TeamTaxonomyQueryRunner
 from posthog.hogql_queries.query_runner import ExecutionMode
 from posthog.models import Team, User
 from posthog.models.group_type_mapping import get_group_types_for_project
-from posthog.ph_client import get_client
 from posthog.security.llm_prompt_sanitization import sanitize_core_memory_text, sanitize_user_text
-from posthog.utils import get_instance_region
 
 from products.event_definitions.backend.models import EventDefinition, EventProperty, PropertyDefinition
 from products.posthog_ai.backend.models.assistant import CoreMemory
@@ -68,7 +63,6 @@ from products.subscriptions.backend.temporal.ai_subscription.schemas import (
     RelevantEvents,
 )
 
-from ee.hogai.core.ai_event_truncation import ai_event_truncator
 from ee.hogai.llm import MaxCallbackHandler, MaxChatOpenAI
 from ee.hogai.utils.feature_flags import is_core_memory_disabled, is_privacy_mode_enabled
 
@@ -138,30 +132,11 @@ _EVENT_SELECTION_LLM_TIMEOUT_SECONDS = 30.0
 _COMPARISON_PLACEHOLDERS = (COMPARE_DATE_RANGE_PLACEHOLDER, COMPARE_WINDOW_START_PLACEHOLDER)
 AI_SUBSCRIPTION_AI_PRODUCT = "subscriptions"
 
-_regional_analytics_clients: dict[str, posthoganalytics.Client] = {}
-_regional_analytics_clients_lock = threading.Lock()
 _report_run_session_id: ContextVar[Optional[str]] = ContextVar("ai_subscription_report_run_session_id", default=None)
 
 
 def _ai_subscription_analytics_client() -> Optional[posthoganalytics.Client]:
-    # The default client always captures to the US project, but AI credit billing reads each region's own
-    # internal project, so cloud generations must go to the deployment region's project to be billed.
-    if not is_cloud():
-        return posthoganalytics.default_client
-    region = get_instance_region()
-    if region is None:
-        return None
-    client = _regional_analytics_clients.get(region)
-    if client is None:
-        with _regional_analytics_clients_lock:
-            client = _regional_analytics_clients.get(region)
-            if client is None:
-                client = get_client(region, before_send=ai_event_truncator)
-                if client is None:
-                    return None
-                atexit.register(client.flush)
-                _regional_analytics_clients[region] = client
-    return client
+    return posthoganalytics.default_client
 
 
 @contextmanager

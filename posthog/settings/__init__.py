@@ -64,7 +64,6 @@ from posthog.settings.exports import *
 from posthog.settings.utils import get_from_env, str_to_bool
 
 from posthog.settings.base_variables import DEBUG, TEST
-from posthog.settings.web import INSTALLED_APPS
 
 # Instance configuration preferences
 # https://posthog.com/docs/self-host/configure/environment-variables
@@ -168,7 +167,3 @@ HOGQL_INCREASED_MAX_EXECUTION_TIME: int = get_from_env("HOGQL_INCREASED_MAX_EXEC
 HOGQL_EXECUTE_THROUGH_REQUEST: bool = TEST and get_from_env(
     "HOGQL_EXECUTE_THROUGH_REQUEST", False, type_cast=str_to_bool
 )
-
-# Extend and override these settings with EE's ones
-if "ee.apps.EnterpriseConfig" in INSTALLED_APPS:
-    from ee.settings import *  # noqa: F401, F403

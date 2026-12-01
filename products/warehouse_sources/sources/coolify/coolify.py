@@ -28,10 +28,10 @@ from products.warehouse_sources.sources.sdk import (
     build_chained_resource,
     build_dependent_resource,
     find_values,
-    is_cloud,
     make_parent_key_name,
     make_tracked_session,
     rest_api_resource,
+    warehouse_https_required,
 )
 
 # Every Coolify endpoint lives under this prefix, on the customer's own instance
@@ -87,7 +87,7 @@ def _validated_hostname(base_url: str) -> Optional[str]:
     # The API token rides in a header on every request, so plaintext http would leak it to any
     # network observer once it egresses over the public internet. Self-hosted PostHog operators
     # control their own network path, so http stays allowed there (mirrors Discourse/Flagsmith).
-    if parsed.scheme == "http" and is_cloud():
+    if parsed.scheme == "http" and warehouse_https_required():
         return None
     hostname = parsed.hostname
     if not hostname or not re.match(r"^[A-Za-z0-9.\-]+$", hostname):

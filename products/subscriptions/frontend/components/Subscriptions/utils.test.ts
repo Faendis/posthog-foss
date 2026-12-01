@@ -430,7 +430,11 @@ describe('getAiSubscriptionGate', () => {
             { isEditing: true, isAiPrompt: true, aiConsentApproved: false },
             { showAiFormConsentBanner: false, submitBlocked: false, showResourceTypeToggle: false },
         ],
-        ['debug mode satisfies the cloud requirement locally', { isCloud: false, isDebug: true }, { aiAllowed: true }],
+        [
+            'self-hosted is allowed when consent and the flag are on',
+            { isCloud: false, isDebug: false },
+            { aiAllowed: true },
+        ],
         [
             'flag off shows no misleading consent banner on the AI-only form (but still blocks submit)',
             { isParentless: true, isAiPrompt: true, aiFlagEnabled: false, aiConsentApproved: false },

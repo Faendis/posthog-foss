@@ -24,7 +24,6 @@ from posthog.clickhouse.client.connection import NodeRole
 from posthog.clickhouse.cluster import ClickhouseCluster, LightweightDeleteMutationRunner, MutationWaiter
 from posthog.clickhouse.replay_metadata_purge import REPLAY_METADATA_PURGE_WORKLIST_TABLE
 from posthog.clickhouse.workload import Workload
-from posthog.cloud_utils import is_cloud
 from posthog.dags.apply_deleted_mask import _apply_deleted_mask_op, _find_deleted_mask_partitions_op
 from posthog.dags.clickhouse_cleanup import (
     MUTATION_POLL_SECONDS,
@@ -118,8 +117,7 @@ _RUN_DICTIONARY = re.compile(rf"{REPLAY_METADATA_PURGE_WORKLIST_TABLE}_([0-9a-f_
 
 
 def _background_workload() -> Workload:
-    # Only cloud clusters split replicas by workload. Elsewhere no host is labelled offline.
-    return Workload.OFFLINE if is_cloud() else Workload.DEFAULT
+    return Workload.DEFAULT
 
 
 def _worklist_for(dagster_run_id: str) -> WorklistTable:

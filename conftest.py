@@ -1,5 +1,6 @@
 import gc
 import os
+import ast
 import sys
 import atexit
 import warnings
@@ -28,6 +29,35 @@ time_machine.naive_mode = time_machine.NaiveMode.UTC  # ty: ignore[invalid-assig
 # pytest-django runs before conftest files load) sits inside it too; the disable
 # here is the fallback for runs that don't load that plugin.
 gc.disable()
+
+
+def _imports_ee(path: Path) -> bool:
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeError):
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(alias.name == "ee" or alias.name.startswith("ee.") for alias in node.names):
+                return True
+        elif (
+            isinstance(node, ast.ImportFrom) and node.module and (node.module == "ee" or node.module.startswith("ee."))
+        ):
+            return True
+    return False
+
+
+def pytest_ignore_collect(
+    collection_path: Path | None = None, path: object | None = None, config: object | None = None
+):
+    """Skip test modules that import the proprietary ee package. Those tests target code this tree does not ship."""
+    candidate = collection_path if collection_path is not None else path
+    if candidate is None:
+        return None
+    file_path = Path(str(candidate))
+    if file_path.suffix != ".py" or not _imports_ee(file_path):
+        return None
+    return True
 
 
 def _end_gc_boot_window() -> None:

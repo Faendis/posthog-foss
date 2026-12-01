@@ -18,7 +18,6 @@ from posthog.models import Organization, OrganizationMembership, Team, User
 from posthog.organization_caching import get_cached_organization_membership
 from posthog.scopes.catalog import API_SCOPE_OBJECTS, APIScopeObject
 from posthog.scopes.exposure import INTERNAL_API_SCOPE_OBJECTS
-from posthog.settings import EE_AVAILABLE
 
 if TYPE_CHECKING:
     from posthog.models.file_system.file_system import FileSystem
@@ -509,7 +508,7 @@ class UserAccessControl:
         default_rules: list[AccessControl] = []
         rules_by_member: dict[UUID, list[AccessControl]] = defaultdict(list)
         rules_by_role: dict[UUID, list[AccessControl]] = defaultdict(list)
-        if EE_AVAILABLE and memberships[0].organization.is_feature_available(AvailableFeature.ACCESS_CONTROL):
+        if memberships[0].organization.is_feature_available(AvailableFeature.ACCESS_CONTROL):
             for rule in AccessControl.objects.filter(team_id=team.id).filter(
                 Q(organization_member__isnull=True, role__isnull=True)
                 | Q(organization_member_id__in=[member.id for member in memberships], role__isnull=True)
@@ -638,7 +637,7 @@ class UserAccessControl:
         `team__organization_id` across the org's teams) are not in this set, so
         `_get_access_controls` falls back to a targeted query for those.
         """
-        if not EE_AVAILABLE or not self._team:
+        if not self._team:
             return []
         # No org-id annotation: this team-scoped pool is only ever matched on team_id (never
         # team__organization_id), so `_row_matches` never reads that attribute off these rows.
@@ -761,7 +760,7 @@ class UserAccessControl:
         return True
 
     def _get_access_controls(self, filters: dict) -> list[_AccessControl]:
-        if not EE_AVAILABLE or not self.access_controls_supported:
+        if not self.access_controls_supported:
             return []
 
         # Team-scoped lookups are served from the single bulk preload (filtered in memory);
@@ -836,9 +835,6 @@ class UserAccessControl:
         """
         Preload access controls for a list of objects
         """
-        if not EE_AVAILABLE:
-            return
-
         filter_groups: list[dict] = []
 
         for obj in objects:
@@ -875,9 +871,6 @@ class UserAccessControl:
         Checking permissions can involve multiple queries to AccessControl e.g. project level, global resource level, and object level
         As we can know this upfront, we can optimize this by loading all the controls we will need upfront.
         """
-        if not EE_AVAILABLE:
-            return
-
         # Question - are we fundamentally loading every access control for the given resource? If so should we accept that fact and just load them all?
         # doing all additional filtering in memory?
 
@@ -1287,7 +1280,7 @@ class UserAccessControl:
         ``None`` means no stored rule applies. This includes org admins, who bypass every rule.
         """
         membership = self._organization_membership
-        if not EE_AVAILABLE or not self._team or not membership or self.is_organization_admin:
+        if not self._team or not membership or self.is_organization_admin:
             return None
         role_ids = list(
             cast(Any, self._user)
@@ -1459,9 +1452,10 @@ class UserAccessControl:
 
         Consumed by HogQL object-level access control (schema filtering / printer guard) and by
         the query cache fingerprint. Empty for org admins (they bypass object AC) and when there is
-        no team / EE / entitlement.
+        no team or the organization is not entitled to access control. Stale rows are not enforced
+        without that entitlement.
         """
-        if not EE_AVAILABLE or not self._team or self.is_organization_admin:
+        if not self._team or self.is_organization_admin:
             return {}
 
         if not self.access_controls_supported:
@@ -1490,10 +1484,10 @@ class UserAccessControl:
         instead of merely removing denied ones. HogQL consumers must narrow the same way — a
         resource absent from this mapping falls back to removing `blocked_resource_ids_by_scope`.
 
-        Empty for org admins and when there is no team / EE / entitlement, matching
+        Empty for org admins and when there is no team or no access-control entitlement, matching
         `blocked_resource_ids_by_scope`.
         """
-        if not EE_AVAILABLE or not self._team or self.is_organization_admin:
+        if not self._team or self.is_organization_admin:
             return {}
 
         if not self.access_controls_supported:
@@ -1590,9 +1584,6 @@ class UserAccessControl:
 
         # 1) If the user is staff or org-admin, they can see everything
         if user.is_staff or self.is_organization_admin:
-            return queryset
-
-        if not EE_AVAILABLE:
             return queryset
 
         if not self.access_controls_supported:

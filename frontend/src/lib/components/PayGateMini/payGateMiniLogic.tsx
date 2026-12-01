@@ -263,7 +263,7 @@ export const payGateMiniLogic = kea<payGateMiniLogicType>([
                     }
                     return 'add-card'
                 }
-                return 'move-to-cloud'
+                return null
             },
         ],
         ctaLink: [

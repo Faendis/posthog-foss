@@ -18,9 +18,9 @@ from products.warehouse_sources.sources.sdk import (
     SourceResponse,
     _is_host_safe,
     build_dependent_resource,
-    is_cloud,
     make_tracked_session,
     rest_api_resource,
+    warehouse_https_required,
 )
 
 REQUEST_TIMEOUT_SECONDS = 30
@@ -86,7 +86,7 @@ def _validate_base_url(base_url: str | None) -> tuple[bool, str | None]:
         return False, "The CodeScene API base URL can't include a query string or fragment."
     # The token rides in the Authorization header, so on cloud it must never cross plaintext HTTP.
     # Self-hosted instances may reach an internal on-prem server over HTTP.
-    if is_cloud() and parsed.scheme != "https":
+    if warehouse_https_required() and parsed.scheme != "https":
         return False, "The CodeScene API base URL must use HTTPS."
 
     return True, None

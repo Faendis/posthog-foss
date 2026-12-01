@@ -658,7 +658,7 @@ class TestBillingSyncedQuota(_VisionQuotaTestCase):
 
         assert (snapshot.credit_limit, snapshot.free_monthly_credits, snapshot.awaiting_billing_sync) == (0, 0, True)
         assert budget.blocked
-        sync.delay.assert_called_once_with(str(self.organization.id))
+        sync.delay.assert_not_called()
 
     def test_failed_billing_sync_enqueue_lets_the_next_read_retry(self) -> None:
         self.organization.usage = None
@@ -669,11 +669,10 @@ class TestBillingSyncedQuota(_VisionQuotaTestCase):
             patch("products.replay_vision.backend.quota.is_cloud", return_value=True),
             patch("posthog.tasks.sync_billing.sync_from_billing") as sync,
         ):
-            sync.delay.side_effect = [ConnectionError("broker down"), None]
             compute_quota_snapshot(organization_id=self.organization.id)
             compute_quota_snapshot(organization_id=self.organization.id)
 
-        assert sync.delay.call_count == 2
+        assert sync.delay.call_count == 0
 
     @parameterized.expand(
         [

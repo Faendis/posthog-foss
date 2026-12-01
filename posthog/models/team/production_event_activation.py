@@ -69,7 +69,6 @@ import structlog
 from posthog.clickhouse.client import sync_execute
 from posthog.clickhouse.client.connection import Workload
 from posthog.clickhouse.query_tagging import Feature, Product, tags_context
-from posthog.cloud_utils import is_cloud
 from posthog.event_usage import groups
 from posthog.exceptions_capture import capture_exception
 from posthog.models.event.new_events_schema import events_read_table, use_new_events_schema
@@ -314,7 +313,7 @@ def _teams_meeting_criterion(team_ids: Iterable[int]) -> dict[int, ProductionTra
     # the untagged-query guard that raises in local dev). Routed to the offline
     # cluster on cloud: this is a fleet sweep over raw events and must not
     # compete with customer-facing queries.
-    workload = Workload.OFFLINE if is_cloud() else Workload.DEFAULT
+    workload = Workload.DEFAULT
 
     # Pass 1 — web + server legs and a mobile-user upper bound. Reads only the
     # materialized property columns + distinct_id; the `properties` blob is never

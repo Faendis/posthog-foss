@@ -31,6 +31,9 @@ USE_LOCAL_SETUP_DEFAULT = TEST or (
 # agree on where the data lives.
 USE_LOCAL_SETUP = get_from_env("USE_LOCAL_SETUP", USE_LOCAL_SETUP_DEFAULT, type_cast=str_to_bool)
 
+# Self-hosted warehouse sources talk to the operator's network over HTTP. Set this to require HTTPS.
+WAREHOUSE_REQUIRE_HTTPS = get_from_env("WAREHOUSE_REQUIRE_HTTPS", False, type_cast=str_to_bool)
+
 PYARROW_DEBUG_LOGGING = get_from_env("PYARROW_DEBUG_LOGGING", False, type_cast=str_to_bool)
 
 # Keys the one-way hash of masked warehouse columns. Changing it changes every later hash, so every

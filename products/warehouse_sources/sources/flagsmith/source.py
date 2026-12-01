@@ -27,7 +27,7 @@ from products.warehouse_sources.sources.sdk import (
     SourceSchema,
     ValidateDatabaseHostMixin,
     detect,
-    is_cloud,
+    warehouse_https_required,
 )
 
 # Fan-out endpoints can't be probed without a parent id, so scope checks probe the root
@@ -198,7 +198,7 @@ Leave the API URL blank for Flagsmith SaaS, or set it to your API host (for exam
             return False, host_error
         # On Cloud the required API key would otherwise be sent in cleartext to a customer-supplied
         # http:// host. Self-hosted deployments (not is_cloud) may still use http on their own network.
-        if is_cloud() and scheme != "https":
+        if warehouse_https_required() and scheme != "https":
             return False, "Flagsmith API URL must use https"
         return True, None
 

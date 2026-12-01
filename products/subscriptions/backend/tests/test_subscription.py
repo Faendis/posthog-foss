@@ -14,6 +14,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from ee.api.test.base import APILicensedTest
 from parameterized import parameterized
 from rest_framework import status
 from temporalio.exceptions import WorkflowAlreadyStartedError
@@ -63,8 +64,6 @@ from products.subscriptions.backend.models.subscription import (
 )
 from products.subscriptions.backend.models.subscription_context import SubscriptionContext
 from products.subscriptions.backend.tests.subscriptions_test_factory import create_subscription
-
-from ee.api.test.base import APILicensedTest
 
 WAREHOUSE_ACCESS_CONTROL_FLAG = "posthog.hogql.database.database._evaluate_warehouse_access_control_flag"
 VALID_TEAMS_WEBHOOK_URL = "https://prod-25.westeurope.logic.azure.com:443/workflows/abc/triggers/manual/paths/invoke"
@@ -4159,7 +4158,7 @@ class TestAISubscriptionAPI(APILicensedTest):
         assert gate_calls[-1].args[1] == str(self.user.distinct_id)
         assert gate_calls[-1].kwargs.get("groups") is None
 
-    def test_rejects_when_not_cloud_or_debug(self, mock_is_cloud, mock_flag, mock_sync):
+    def test_creates_when_not_cloud(self, mock_is_cloud, mock_flag, mock_sync):
         self._enable_ai()
         mock_is_cloud.return_value = False
         self._mock_temporal(mock_sync)
@@ -4168,8 +4167,7 @@ class TestAISubscriptionAPI(APILicensedTest):
                 f"/api/projects/{self.team.id}/subscriptions",
                 self._make_ai_payload(),
             )
-        assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert "PostHog Cloud" in str(response.json())
+        assert response.status_code == status.HTTP_201_CREATED, response.json()
 
     def test_rejects_when_flag_off(self, mock_is_cloud, mock_flag, mock_sync):
         self._enable_ai()

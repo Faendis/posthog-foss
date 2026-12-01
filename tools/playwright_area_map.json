@@ -166,7 +166,6 @@
         "posthog/settings/**",
         "ee/settings.py",
         "posthog/urls.py",
-        "posthog/ee_urls.py",
         "posthog/product_urls.py",
         "posthog/oauth2_urls.py",
         "ee/urls.py",

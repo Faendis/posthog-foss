@@ -241,10 +241,15 @@ class TestGetSelectedTeamIds:
             os.environ.pop(SELECTED_TEAM_IDS_ENV_VAR, None)
             assert dimensional_team_ids() == []
 
-    def test_unset_is_empty_off_cloud(self):
-        with patch(_IS_CLOUD, return_value=False), patch.dict(os.environ, {}, clear=False):
+    def test_unset_uses_local_teams_off_cloud(self):
+        with (
+            patch(_IS_CLOUD, return_value=False),
+            patch.dict(os.environ, {}, clear=False),
+            patch("posthog.models.team.team.Team.objects.order_by") as order_by,
+        ):
             os.environ.pop(SELECTED_TEAM_IDS_ENV_VAR, None)
-            assert dimensional_team_ids() == []
+            order_by.return_value.values_list.return_value = [7, 9]
+            assert dimensional_team_ids() == [7, 9]
 
 
 class TestEnsureWebDimensionalPrecomputeOp(APIBaseTest):

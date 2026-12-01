@@ -89,10 +89,9 @@ from products.experiments.backend.facade.enums import (
     MetricSourceRole,
 )
 from products.experiments.backend.facade.llm_metric_templates import TEMPLATE_NAMES
+from products.experiments.backend.presentation.holdouts import ExperimentHoldoutSerializer
 from products.feature_flags.backend.api.feature_flag import MinimalFeatureFlagSerializer
 from products.feature_flags.backend.models.feature_flag import FeatureFlag, experiment_eligibility_error
-
-from ee.clickhouse.views.experiment_holdouts import ExperimentHoldoutSerializer
 
 
 class _ExperimentApiMetricsList(PydanticRootModel):

@@ -16,7 +16,6 @@ import { LemonTag } from 'lib/lemon-ui/LemonTag/LemonTag'
 import { Link } from 'lib/lemon-ui/Link'
 import { Tooltip } from 'lib/lemon-ui/Tooltip'
 import { featureFlagLogic } from 'lib/logic/featureFlagLogic'
-import { preflightLogic } from 'lib/logic/preflightLogic'
 import { organizationLogic } from 'scenes/organizationLogic'
 import { urls } from 'scenes/urls'
 
@@ -96,7 +95,6 @@ function VerifiedDomainsTable(): JSX.Element {
         setScimLogsModalId,
     } = useActions(verifiedDomainsLogic)
     const { promptRemoveDomain } = useActions(verifiedDomainImpactLogic)
-    const { preflight } = useValues(preflightLogic)
     const { featureFlags } = useValues(featureFlagLogic)
 
     const showXAAControls = !!featureFlags[FEATURE_FLAGS.XAA_AUTHENTICATION] && isXAAAuthenticationAvailable
@@ -279,25 +277,21 @@ function VerifiedDomainsTable(): JSX.Element {
                 return <LemonTag>{domain}</LemonTag>
             },
         },
-        ...(preflight?.cloud
-            ? ([
-                  {
-                      key: 'is_verified',
-                      title: 'Status',
-                      render: function Verified(_, { verified_at }) {
-                          return verified_at ? (
-                              <div className="flex items-center gap-1 text-danger">
-                                  <IconExclamation className="text-lg" /> Verification expired
-                              </div>
-                          ) : (
-                              <div className="flex items-center gap-1 text-warning">
-                                  <IconWarning className="text-lg" /> Pending verification
-                              </div>
-                          )
-                      },
-                  },
-              ] as LemonTableColumns<OrganizationDomainType>)
-            : []),
+        {
+            key: 'is_verified',
+            title: 'Status',
+            render: function Verified(_, { verified_at }) {
+                return verified_at ? (
+                    <div className="flex items-center gap-1 text-danger">
+                        <IconExclamation className="text-lg" /> Verification expired
+                    </div>
+                ) : (
+                    <div className="flex items-center gap-1 text-warning">
+                        <IconWarning className="text-lg" /> Pending verification
+                    </div>
+                )
+            },
+        },
         {
             key: 'verify',
             className: 'py-2',

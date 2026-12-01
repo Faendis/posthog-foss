@@ -24,7 +24,6 @@ import { FEATURE_FLAGS, OrganizationMembershipLevel } from 'lib/constants'
 import { IconExclamation } from 'lib/lemon-ui/icons'
 import { LinkPrimitive } from 'lib/lemon-ui/Link'
 import { featureFlagLogic } from 'lib/logic/featureFlagLogic'
-import { preflightLogic } from 'lib/logic/preflightLogic'
 import { organizationLogic } from 'scenes/organizationLogic'
 import { QuillSettingSwitch } from 'scenes/settings/components/QuillSettingSwitch'
 import { urls } from 'scenes/urls'
@@ -88,7 +87,6 @@ export function QuillVerifiedDomains(): JSX.Element {
         setScimLogsModalId,
     } = useActions(verifiedDomainsLogic)
     const { promptRemoveDomain } = useActions(verifiedDomainImpactLogic)
-    const { preflight } = useValues(preflightLogic)
     const { featureFlags } = useValues(featureFlagLogic)
     const restrictionReason = useRestrictedArea({
         minimumAccessLevel: OrganizationMembershipLevel.Admin,
@@ -266,26 +264,22 @@ export function QuillVerifiedDomains(): JSX.Element {
 
     const unverifiedColumns: ColumnDef<OrganizationDomainType>[] = [
         domainColumn,
-        ...(preflight?.cloud
-            ? [
-                  {
-                      id: 'is_verified',
-                      header: 'Status',
-                      cell: ({ row }: { row: { original: OrganizationDomainType } }) =>
-                          row.original.verified_at ? (
-                              <Badge variant="destructive">
-                                  <IconExclamation />
-                                  Verification expired
-                              </Badge>
-                          ) : (
-                              <Badge variant="warning">
-                                  <IconWarning />
-                                  Pending verification
-                              </Badge>
-                          ),
-                  },
-              ]
-            : []),
+        {
+            id: 'is_verified',
+            header: 'Status',
+            cell: ({ row }: { row: { original: OrganizationDomainType } }) =>
+                row.original.verified_at ? (
+                    <Badge variant="destructive">
+                        <IconExclamation />
+                        Verification expired
+                    </Badge>
+                ) : (
+                    <Badge variant="warning">
+                        <IconWarning />
+                        Pending verification
+                    </Badge>
+                ),
+        },
         {
             id: 'verify',
             header: '',

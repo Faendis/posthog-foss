@@ -1,17 +1,14 @@
 import uuid
-import asyncio
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import TYPE_CHECKING, TypeVar
 
 from django.conf import settings
 from django.db.models import F, Q, Sum
-from django.db.utils import InternalError, OperationalError
 
 import requests
 import structlog
-from dateutil import parser
 from redis import (
     Redis,
     exceptions as redis_exceptions,
@@ -19,20 +16,10 @@ from redis import (
 from structlog.types import FilteringBoundLogger
 from tenacity import retry, retry_if_exception, retry_if_exception_type, stop_after_attempt, wait_exponential_jitter
 
-from posthog.cloud_utils import get_cached_instance_license
 from posthog.exceptions_capture import capture_exception
-from posthog.models import Organization, Team
 from posthog.redis import get_async_client, get_client
-from posthog.settings import EE_AVAILABLE
-from posthog.settings.base_variables import TEST
-from posthog.sync import database_sync_to_async_pool
 
-from products.warehouse_sources.backend.billing import (
-    FREE_HISTORICAL_WINDOW,
-    FREE_PERIOD_END,
-    FREE_PERIOD_START,
-    is_in_free_historical_window,
-)
+from products.warehouse_sources.backend.billing import FREE_HISTORICAL_WINDOW
 from products.warehouse_sources.backend.models.external_data_job import ExternalDataJob, billable_destination_multiplier
 
 if TYPE_CHECKING:
@@ -317,139 +304,4 @@ async def _fetch_billing_data(get_billing_data: Callable[[], Awaitable[T]]) -> T
 
 
 async def will_hit_billing_limit(team_id: int, source: "ExternalDataSource", logger: FilteringBoundLogger) -> bool:
-    if not EE_AVAILABLE:
-        return False
-
-    try:
-        from ee.billing.billing_manager import BillingManager
-
-        await logger.adebug("Running will_hit_billing_limit")
-
-        # Handle free period for newly created data sources
-        if is_in_free_historical_window(source.created_at):
-            await logger.ainfo(
-                f"Skipping billing limits check for newly created data source for 7-days free rows. source.created_at = {source.created_at}"
-            )
-            return False
-
-        # Handle free period for data synced during free period (to be removed after 2025-11-06)
-        if not TEST and datetime.now(UTC) >= FREE_PERIOD_START and datetime.now(UTC) <= FREE_PERIOD_END:
-            await logger.ainfo(
-                f"Skipping billing limits check for data synced during free period from {FREE_PERIOD_START} to {FREE_PERIOD_END}."
-            )
-            return False
-
-        @database_sync_to_async_pool
-        def _get_billing_data():
-            license = get_cached_instance_license()
-            billing_manager = BillingManager(license)
-            team = Team.objects.get(id=team_id)
-            organization: Organization = team.organization
-            all_teams_in_org: list[int] = [
-                value[0] for value in Team.objects.filter(organization_id=organization.id).values_list("id")
-            ]
-
-            billing_res = billing_manager.get_billing_read_only(organization)
-
-            rows_synced_in_billing_period = 0
-
-            current_billing_cycle_start = billing_res.get("billing_period", {}).get("current_period_start")
-            if current_billing_cycle_start is not None:
-                rows_synced_in_billing_period = _rows_synced_in_billing_period(
-                    organization.id, all_teams_in_org, parser.parse(current_billing_cycle_start)
-                )
-
-            return (
-                organization.id,
-                all_teams_in_org,
-                billing_res,
-                current_billing_cycle_start,
-                rows_synced_in_billing_period,
-            )
-
-        (
-            org_id,
-            all_teams_in_org,
-            billing_res,
-            current_billing_cycle_start,
-            rows_synced_in_billing_period,
-        ) = await _fetch_billing_data(_get_billing_data)
-
-        await logger.adebug(f"BillingLimits: Organisation_id = {org_id}")
-        await logger.adebug(f"BillingLimits: Teams in org: {all_teams_in_org}")
-
-        if current_billing_cycle_start is None:
-            await logger.adebug(
-                f"BillingLimits: returning early, no current_period_start available. current_billing_cycle_start = {current_billing_cycle_start}"
-            )
-            return False
-
-        await logger.adebug(f"BillingLimits: current_billing_cycle_start = {current_billing_cycle_start}")
-
-        usage_summary = billing_res["usage_summary"]
-        rows_synced_summary = usage_summary.get("rows_synced", None)
-
-        if not rows_synced_summary:
-            await logger.adebug(f"BillingLimits: returning early, no rows_synced key in usage_summary. {usage_summary}")
-            return False
-
-        rows_synced_limit = rows_synced_summary.get("limit")
-
-        await logger.adebug(f"BillingLimits: rows_synced_limit = {rows_synced_limit}")
-
-        if rows_synced_limit is None or not isinstance(rows_synced_limit, int | float):
-            await logger.adebug("BillingLimits: rows_synced_limit is None or not a number, returning False")
-            return False
-
-        await logger.adebug(f"BillingLimits: rows_synced_in_billing_period = {rows_synced_in_billing_period}")
-
-        rows_per_team = await asyncio.gather(*[get_all_rows_for_team(t_id) for t_id in all_teams_in_org])
-        existing_rows_in_progress = sum(rows_per_team)
-
-        expected_rows = rows_synced_in_billing_period + existing_rows_in_progress
-
-        result = expected_rows > rows_synced_limit
-
-        await logger.adebug(
-            f"BillingLimits: expected_rows = {expected_rows}. rows_synced_limit = {rows_synced_limit}. Returning {result}"
-        )
-
-        return result
-    except redis_exceptions.RedisError as e:
-        # The billing check already fails open, so a Redis connectivity blip (e.g. a
-        # DNS resolution failure reaching the quota-limiting cache) shouldn't be reported
-        # as an error-tracking issue.
-        await logger.awarning(f"BillingLimits: Redis error while checking billing limits, failing open: {e}")
-
-        return False
-    except (OperationalError, InternalError) as e:
-        # Same rationale as above: a dropped Postgres connection, or a read-only
-        # transaction hitting a replica/failover blip, while fetching billing data is
-        # a transient infra issue, and the check already fails open.
-        await logger.awarning(f"BillingLimits: Database error while checking billing limits, failing open: {e}")
-
-        return False
-    except requests.exceptions.RequestException as e:
-        # Same rationale as above: a network blip (e.g. a proxy timeout) reaching the
-        # billing service is a transient infra issue, and the check already fails open.
-        await logger.awarning(f"BillingLimits: Network error while checking billing limits, failing open: {e}")
-
-        return False
-    except Exception as e:
-        if getattr(e, "status_code", None) == 429:
-            await logger.awarning(f"BillingLimits: billing service rate limited the check, failing open: {e}")
-
-            return False
-
-        if _is_transient_billing_error(e):
-            # Billing refused with a status that clears on its own, and the retries above are
-            # spent. The check already fails open, so this is infrastructure noise rather than a
-            # bug to report to error tracking.
-            await logger.awarning(f"BillingLimits: billing service is unavailable, failing open: {e}")
-
-            return False
-
-        await logger.adebug(f"BillingLimits: Failed with exception {e}")
-        capture_exception(e)
-
-        return False
+    return False

@@ -8,7 +8,6 @@ from datetime import UTC, date, datetime, timedelta
 from typing import cast
 from uuid import UUID
 
-from django.core.cache import cache
 from django.db.models import Count, IntegerField, QuerySet, Sum, Value
 from django.db.models.functions import Coalesce, TruncDay
 
@@ -17,7 +16,6 @@ from dateutil.relativedelta import relativedelta
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
-from posthog.cloud_utils import is_cloud
 from posthog.dataclasses import frozen
 from posthog.date_util import start_of_month
 from posthog.models.organization import Organization
@@ -598,23 +596,7 @@ def _billing_allowance(organization: Organization | None) -> BillingAllowance | 
 
 
 def _request_billing_sync(organization_id: UUID) -> None:
-    """Ask billing to sync this org, at most once per TTL, so a blocked unsynced org unblocks within seconds."""
-    if not is_cloud():
-        return
-    # posthog.tasks imports the usage report, which imports this module.
-    from posthog.tasks.sync_billing import sync_from_billing  # noqa: PLC0415
-
-    key = f"replay_vision:billing_sync_requested:{organization_id}"
-    try:
-        if cache.add(key, True, BILLING_SYNC_REQUEST_TTL_SECONDS):
-            try:
-                sync_from_billing.delay(str(organization_id))
-            except Exception:
-                # Free the slot so the next read retries the enqueue instead of waiting out the TTL.
-                cache.delete(key)
-                raise
-    except Exception:
-        logger.exception("replay_vision.billing_sync_request_failed", organization_id=str(organization_id))
+    return
 
 
 def _monthly_rate_to_period_credits(monthly_credits: float, period_end: datetime, now: datetime) -> int:

@@ -3450,7 +3450,7 @@ class QueryRunner(ABC, Generic[Q, R, CR]):
         except Exception as scan_error:
             capture_exception(scan_error, {"team_id": self.team.pk, "context": "query_scan_killed_run"})
 
-    def get_api_queries_concurrency_limit(self):
+    def get_api_queries_concurrency_limit(self) -> int | None:
         """
         :return: None - no feature, 1,3,<other> for actual concurrency limit
         """
@@ -3459,7 +3459,7 @@ class QueryRunner(ABC, Generic[Q, R, CR]):
         if self.team.pk and self.team.pk == 117239:
             return 20  # Matches org-level limit
 
-        if not settings.EE_AVAILABLE or not settings.API_QUERIES_ENABLED:
+        if not settings.API_QUERIES_ENABLED:
             return None
 
         from posthog.constants import AvailableFeature

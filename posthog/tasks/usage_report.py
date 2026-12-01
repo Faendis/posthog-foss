@@ -16,7 +16,6 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
 from django.db.models import Count, Q, Sum
 
-import requests
 import structlog
 import posthoganalytics
 from cachetools import cached
@@ -30,7 +29,6 @@ from posthog import version_requirement
 from posthog.clickhouse.client import sync_execute
 from posthog.clickhouse.client.connection import ClickHouseUser, Workload
 from posthog.clickhouse.query_tagging import Feature, Product, tags_context
-from posthog.cloud_utils import get_cached_instance_license
 from posthog.constants import AI_EVENT_NAME_PREFIX, MCP_EVENT_NAME_PREFIX, FlagRequestType
 from posthog.dataclasses import frozen
 from posthog.exceptions_capture import capture_exception
@@ -570,10 +568,6 @@ def get_product_name(realm: str, has_license: bool) -> str:
 def get_instance_metadata(period: DayRange) -> InstanceMetadata:
     has_license = False
 
-    if settings.EE_AVAILABLE:
-        license = get_cached_instance_license()
-        has_license = license is not None
-
     realm = get_instance_realm()
     metadata = InstanceMetadata(
         deployment_infrastructure=os.getenv("DEPLOYMENT", "unknown"),
@@ -662,50 +656,7 @@ def get_ph_client(*args: Any, **kwargs: Any) -> PostHogClient:
 @shared_task(**USAGE_REPORT_TASK_KWARGS, max_retries=3, rate_limit="5/s")
 @skip_team_scope_audit
 def send_report_to_billing_service(org_id: str, report: dict[str, Any]) -> None:
-    if not settings.EE_AVAILABLE:
-        return
-
-    from ee.billing.billing_manager import BillingManager, build_billing_token
-    from ee.billing.billing_types import BillingStatus
-    from ee.settings import BILLING_SERVICE_URL
-
-    try:
-        license = get_cached_instance_license()
-        if not license or not license.is_v2_license:
-            return
-
-        organization = Organization.objects.get(id=org_id)
-        if not organization:
-            return
-
-        token = build_billing_token(license, organization)
-        headers = {}
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
-
-        response = requests.post(f"{BILLING_SERVICE_URL}/api/usage", json=report, headers=headers, timeout=30)
-        if response.status_code != 200:
-            raise Exception(
-                f"Failed to send usage report to billing service code:{response.status_code} response:{response.text}"
-            )
-
-        response_data: BillingStatus = response.json()
-        BillingManager(license).update_org_details(organization, response_data)
-
-    except Exception as err:
-        logger.exception(
-            f"[Send Usage Report To Billing] Usage Report failed sending to Billing for organization: {org_id}: {err}"
-        )
-        capture_exception(err)
-        capture_event(
-            pha_client=get_ph_client(
-                sync_mode=True, max_retries=SYNC_SEND_MAX_RETRIES, timeout=SYNC_SEND_TIMEOUT_SECONDS
-            ),
-            name=f"organization usage report to billing service failure",
-            organization_id=org_id,
-            properties={"err": str(err)},
-        )
-        raise
+    return
 
 
 def _execute_split_query(
@@ -4227,14 +4178,6 @@ def send_all_org_usage_reports(
     instance_metadata = get_instance_metadata(period)
 
     producer = None
-    try:
-        if settings.EE_AVAILABLE:
-            from ee.sqs.SQSProducer import get_sqs_producer
-
-            producer = get_sqs_producer("usage_reports")
-    except Exception:
-        pass
-
     pha_client = get_ph_client(sync_mode=True, max_retries=SYNC_SEND_MAX_RETRIES, timeout=SYNC_SEND_TIMEOUT_SECONDS)
 
     if organization_ids:

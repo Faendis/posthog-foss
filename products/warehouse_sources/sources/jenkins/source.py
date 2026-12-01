@@ -26,7 +26,7 @@ from products.warehouse_sources.sources.sdk import (
     SourceSchema,
     ValidateDatabaseHostMixin,
     detect,
-    is_cloud,
+    warehouse_https_required,
 )
 
 
@@ -151,7 +151,7 @@ Create an API token from your Jenkins user page under **Configure > API Token**.
             return False, host_error
         # On Cloud the API token would otherwise be sent in cleartext to a customer-supplied http://
         # host. Self-hosted PostHog may still reach a Jenkins instance over http on its own network.
-        if is_cloud() and scheme != "https":
+        if warehouse_https_required() and scheme != "https":
             return False, "Jenkins URL must use https"
         return True, None
 

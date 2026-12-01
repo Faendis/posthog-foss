@@ -20,9 +20,9 @@ from products.warehouse_sources.sources.sdk import (
     SourceResponse,
     _is_host_safe,
     frozen,
-    is_cloud,
     make_tracked_session,
     retry_with_deadline,
+    warehouse_https_required,
 )
 
 # The OpenAPI v3 scroll endpoints default to 10 entities per page; 100 keeps round trips low
@@ -133,7 +133,7 @@ def _validated_hostname(base_url: str) -> Optional[str]:
     # internet, so require https. Self-hosted operators control their own network path (e.g. a
     # GMS reachable only over http), so http stays allowed there — mirroring how host IP safety
     # is only enforced on cloud.
-    if parsed.scheme == "http" and is_cloud():
+    if parsed.scheme == "http" and warehouse_https_required():
         return None
     hostname = parsed.hostname
     if not hostname or not re.match(r"^[A-Za-z0-9.\-]+$", hostname):

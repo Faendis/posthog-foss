@@ -19,9 +19,9 @@ from products.warehouse_sources.sources.jfrog_artifactory.settings import (
 from products.warehouse_sources.sources.sdk import (
     ResumableSourceManager,
     SourceResponse,
-    is_cloud,
     make_tracked_session,
     retry_with_deadline,
+    warehouse_https_required,
 )
 
 # Artifactory's REST and AQL APIs live under /artifactory on both SaaS (<company>.jfrog.io)
@@ -154,7 +154,7 @@ def normalize_base_url(base_url: str) -> str:
     # leak it to any network observer. On PostHog Cloud the request egresses over the public
     # internet, so require https. Self-hosted operators control their own network path, so http
     # stays allowed there — mirroring how host IP safety is only enforced on cloud.
-    if parsed.scheme == "http" and is_cloud():
+    if parsed.scheme == "http" and warehouse_https_required():
         raise ValueError("JFrog platform URL must use https")
     # SSRF guard: urlparse treats a backslash as part of the path and an "@" as a userinfo
     # separator, but urllib3/requests treat the backslash as an authority separator, so

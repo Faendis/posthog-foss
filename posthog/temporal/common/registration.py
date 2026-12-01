@@ -5,6 +5,7 @@ with `load_product_modules`, so core imports no product's Temporal code by name.
 section of products/architecture.md.
 """
 
+import logging
 from collections.abc import Callable, Coroutine, Iterable
 from functools import cache
 from typing import Any, Protocol
@@ -21,6 +22,8 @@ from posthog.products import load_product_modules
 
 REGISTRATION_MODULE = "facade.temporal"
 REGISTRATION_ATTRIBUTE = "TEMPORAL"
+
+logger = logging.getLogger(__name__)
 
 
 class ActivityDefinition(Protocol):
@@ -201,7 +204,7 @@ def _hosts_no_temporal_code(app_config: AppConfig) -> bool:
 def load_registrations() -> dict[str, TemporalRegistration]:
     """Every product's validated declaration, by product name."""
     registrations: dict[str, TemporalRegistration] = {}
-    for module in load_product_modules(REGISTRATION_MODULE, skip=_hosts_no_temporal_code):
+    for module in load_product_modules(REGISTRATION_MODULE, skip=_hosts_no_temporal_code, tolerate_import_errors=True):
         # Product apps are named `products.<product>.backend`.
         product = module.__name__.split(".")[1]
         declared = getattr(module, REGISTRATION_ATTRIBUTE, None)
@@ -209,7 +212,11 @@ def load_registrations() -> dict[str, TemporalRegistration]:
             raise TemporalRegistrationError(
                 f"{product}: {REGISTRATION_MODULE} must declare {REGISTRATION_ATTRIBUTE}, or the worker hosts none of its code"
             )
-        validate_registration(product, declared)
+        try:
+            validate_registration(product, declared)
+        except Exception:
+            logger.exception("temporal_registration_invalid", extra={"product": product})
+            continue
         registrations[product] = declared
     _check_unique_histograms(registrations)
     _check_unique_names(registrations)

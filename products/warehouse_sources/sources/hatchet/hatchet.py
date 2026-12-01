@@ -22,8 +22,8 @@ from products.warehouse_sources.sources.sdk import (
     SourceResponse,
     _is_host_safe,
     frozen,
-    is_cloud,
     make_tracked_session,
+    warehouse_https_required,
 )
 from products.warehouse_sources.sources.sdk.internals import Batcher
 
@@ -119,7 +119,7 @@ def _is_scheme_safe(base_url: str) -> tuple[bool, str | None]:
     Self-hosted PostHog may reach a private Hatchet instance over http on a trusted network, so — as
     with the SSRF host check — this is only enforced on cloud, where a plaintext origin would leak
     the token in transit."""
-    if urlparse(base_url).scheme == "https" or not is_cloud():
+    if urlparse(base_url).scheme == "https" or not warehouse_https_required():
         return True, None
     return False, INSECURE_SCHEME_ERROR
 

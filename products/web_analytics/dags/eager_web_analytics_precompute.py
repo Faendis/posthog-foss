@@ -59,7 +59,7 @@ warmer and reader read the same source and cannot drift. Enrolling or removing
 a team is a deploy-time change to the env var (Django + Dagster pods), not
 runtime-overridable.
 
-The job is a no-op on self-hosted instances (`is_cloud()` returns False)
+The job warms the teams in `WEB_ANALYTICS_LAZY_PRECOMPUTE_TEAM_IDS` plus the active audience.
 since the lazy precompute infrastructure is Cloud-only.
 
 This job is complementary to `cache_warming.py`, which replays whatever
@@ -88,7 +88,6 @@ from posthog.schema import WebAnalyticsPreComputeStrategy, WebStatsBreakdown
 from posthog.hogql.constants import LimitContext
 
 from posthog.clickhouse.query_tagging import Feature, Product, tag_queries
-from posthog.cloud_utils import is_cloud
 from posthog.dags.common import JobOwners
 from posthog.event_usage import EventSource
 from posthog.hogql_queries.query_runner import ExecutionMode, get_query_runner
@@ -247,11 +246,8 @@ def _resolve_eager_audience(active_teams_pct: int = 0, active_lookback_hours: in
     `active_teams_pct` (0-100, from the job's run config) adds that share of
     the most active WA dashboard teams (last 24h) on top of the static lists.
 
-    `gate_reason` is one of: `not_cloud`, `no_teams_configured`, `ok`.
+    `gate_reason` is one of: `no_teams_configured`, `ok`.
     """
-    if not is_cloud():
-        return [], "not_cloud", {}
-
     active_team_ids: list[int] = []
     if active_teams_pct > 0:
         all_active = _fetch_active_wa_team_ids(ACTIVE_AUDIENCE_MAX_TEAMS, lookback_hours=active_lookback_hours)
