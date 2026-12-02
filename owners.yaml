@@ -202,6 +202,8 @@ rules:
       owners: ai-research
     - match: '/posthog/test/test_feature_flag_analytics.py'
       owners: team-feature-flags
+    - match: '/posthog/test/test_self_host_boot.py'
+      owners: team-devex
     - match:
           - '/packages/owners-yaml/'
           - '/tools/hogli-commands/'

@@ -93,18 +93,19 @@ fi
 
 # Catch deterministic CI failures before this push burns a CI matrix.
 # Advisories never block; HOGLI_PREFLIGHT_DISABLED=1 makes it a no-op.
-# Git run outside the dev environment has no hogli on PATH, so fall back to this
-# checkout's bin/hogli, which finds the checkout's venv itself. With neither, say
-# the check was skipped, so the push does not look checked.
+# Prefer this checkout's bin/hogli when a venv is present. It activates that venv.
+# A hogli earlier on PATH is often the uv tool install, whose interpreter does not
+# have the project dependencies ci:preflight imports. With neither, say the check
+# was skipped, so the push does not look checked.
 hogli_cmd=''
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null)
-if command -v hogli >/dev/null 2>&1
-then
-    hogli_cmd=hogli
-elif [ -x "$repo_root/bin/hogli" ] \
+if [ -x "$repo_root/bin/hogli" ] \
     && { [ -d "$repo_root/.flox/cache/venv" ] || [ -d "$repo_root/.venv" ] || [ -d "$repo_root/env" ]; }
 then
     hogli_cmd="$repo_root/bin/hogli"
+elif command -v hogli >/dev/null 2>&1
+then
+    hogli_cmd=hogli
 fi
 if [ -n "$hogli_cmd" ]
 then
